@@ -56,7 +56,8 @@ const api = {
   profiles: {
     save: (list: unknown) => invoke('profiles:save', list),
     detect: () => invoke('profiles:detect'),
-    create: (input: unknown) => invoke('profiles:create', input)
+    create: (input: unknown) => invoke('profiles:create', input),
+    onChanged: (cb: (list: unknown) => void) => on<[unknown]>('profiles:changed', cb)
   },
   usage: {
     get: (force?: boolean) => invoke('usage:get', force)

@@ -9,6 +9,7 @@ import { t, useLang } from '../lib/i18n'
 import { Modal } from './Modal'
 import { Avatar, Bar, Kbd } from './bits'
 import { useShallow } from 'zustand/react/shallow'
+import { agentName } from '@shared/agents'
 
 function AccountCard({ p, selected, best, onPick }: { p: Profile; selected: boolean; best: boolean; onPick: () => void }) {
   const u = useApp((s) => s.usage.find((x) => x.profileId === p.id))
@@ -42,7 +43,7 @@ function AccountCard({ p, selected, best, onPick }: { p: Profile; selected: bool
             </span>
           </span>
         ) : (
-          <span className="acc-card-note">{note || (p.kind === 'codex' ? 'Codex' : p.kind === 'claude' ? 'Claude Code' : p.command)}</span>
+          <span className="acc-card-note">{note || agentName(p.kind, p.command)}</span>
         )}
       </span>
       {selected && <Check size={15} className="acc-card-check" />}

@@ -9,9 +9,9 @@ import { homedir } from 'node:os'
 import { paths } from '../shared/paths'
 import { LineSplitter } from '../shared/lines'
 import { PROTOCOL, type AttachReply, type ClientMsg, type DaemonMsg, type ListReply } from '../shared/protocol'
-import type { AgentInfo, CreateSessionOptions, DaemonStatus, SessionMeta } from '../shared/types'
+import type { AgentInfo, AgentKind, CreateSessionOptions, DaemonStatus, SessionMeta } from '../shared/types'
 import { Session } from './session'
-import { AgentResolver, childrenIndex, cwdsOf, descendants, isShellHelper, processTable, programName, agentKindOf, reniceTree } from './watch'
+import { ActivityTracker, AgentResolver, titleStatus, childrenIndex, cwdsOf, descendants, isShellHelper, processTable, programName, agentKindOf, reniceTree } from './watch'
 
 const VERSION = process.env.UZTERM_VERSION || '1.0.0'
 const IDLE_EXIT_MS = 15 * 60 * 1000
@@ -354,6 +354,8 @@ function defaultClaudeHomes(): string[] {
   }
 }
 
+const activity = new ActivityTracker()
+
 function sameAgent(a: AgentInfo | null, b: AgentInfo | null): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
@@ -377,7 +379,7 @@ async function watch(): Promise<void> {
       const self = table.get(m.pid)
       let cpu = self?.cpu || 0
       let rss = self?.rss || 0
-      let agentProc: { pid: number; kind: 'claude' | 'codex' } | null = null
+      let agentProc: { pid: number; kind: AgentKind } | null = null
       for (const pid of tree) {
         const p = table.get(pid)
         if (!p) continue
@@ -399,6 +401,13 @@ async function watch(): Promise<void> {
 
       let agent: AgentInfo | null = null
       if (agentProc) agent = await resolver.resolve(agentProc.pid, agentProc.kind, m.cwd)
+      const fromTitle = agent?.kind === 'gemini' ? titleStatus(m.title) : undefined
+      if (agent && fromTitle) {
+        agent.status = fromTitle
+        if (fromTitle === 'waiting') agent.waitingFor = 'permission prompt'
+        activity.forget(m.id)
+      } else if (agent && agent.status === 'unknown') agent.status = activity.status(m.id, m.lastOutputAt)
+      else activity.forget(m.id)
       if (!sameAgent(agent, m.agent)) {
         m.agent = agent
         if (agent?.sessionId) m.lastAgent = agent

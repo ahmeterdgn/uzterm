@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { sessionOf, codexAccount } from '../src/main/agentTools.ts'
+import { sessionOf, codexAccount, geminiAccount, opencodeAccount } from '../src/main/agentTools.ts'
 
 const root = path.resolve(import.meta.dirname, '..')
 const mcpJs = path.join(root, 'out/main/mcp.js')
@@ -116,4 +116,80 @@ test("Codex's config.toml gains and loses the uzterm table and keeps the rest", 
   codexAccount(dir, null)
   assert.equal(fs.readFileSync(file, 'utf8').trimEnd(), original.trimEnd())
   fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('Gemini CLI and OpenCode settings gain and lose the server, other settings kept', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-reg-'))
+  const launch = { command: '/Apps/UzTerm', args: ['/x/mcp.js'], env: { ELECTRON_RUN_AS_NODE: '1' } }
+  try {
+    const gem = path.join(dir, '.gemini')
+    fs.mkdirSync(gem)
+    fs.writeFileSync(path.join(gem, 'settings.json'), JSON.stringify({ theme: 'Dracula', mcpServers: { other: { command: 'x' } } }))
+    geminiAccount(gem, launch)
+    let g = JSON.parse(fs.readFileSync(path.join(gem, 'settings.json'), 'utf8'))
+    assert.equal(g.theme, 'Dracula')
+    assert.deepEqual(g.mcpServers.other, { command: 'x' })
+    assert.deepEqual(g.mcpServers.uzterm, { command: '/Apps/UzTerm', args: ['/x/mcp.js'], env: { ELECTRON_RUN_AS_NODE: '1' }, timeout: 660000 })
+    geminiAccount(gem, null)
+    g = JSON.parse(fs.readFileSync(path.join(gem, 'settings.json'), 'utf8'))
+    assert.equal(g.mcpServers.uzterm, undefined)
+    assert.deepEqual(g.mcpServers.other, { command: 'x' })
+
+    // A settings file with comments is not rewritten.
+    fs.writeFileSync(path.join(gem, 'settings.json'), '{ // mine\n "theme": "x" }')
+    geminiAccount(gem, launch)
+    assert.equal(fs.readFileSync(path.join(gem, 'settings.json'), 'utf8'), '{ // mine\n "theme": "x" }')
+
+    const oc = path.join(dir, 'opencode')
+    fs.mkdirSync(oc)
+    opencodeAccount(oc, launch)
+    const o = JSON.parse(fs.readFileSync(path.join(oc, 'opencode.json'), 'utf8'))
+    assert.deepEqual(o.mcp.uzterm, { type: 'local', command: ['/Apps/UzTerm', '/x/mcp.js'], environment: { ELECTRON_RUN_AS_NODE: '1' }, enabled: true })
+    opencodeAccount(oc, null)
+    assert.equal(JSON.parse(fs.readFileSync(path.join(oc, 'opencode.json'), 'utf8')).mcp, undefined)
+
+    // Not installed: nothing is created.
+    geminiAccount(path.join(dir, 'missing'), launch)
+    assert.ok(!fs.existsSync(path.join(dir, 'missing')))
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('OpenCode database: the folder\'s latest conversation, its state and its cost (v1 and v2)', async () => {
+  const { latestOpencodeSession, opencodeSpend } = await import('../src/shared/opencode.ts')
+  const { DatabaseSync } = await import('node:sqlite')
+  const v1 = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-oc1-'))
+  const v2 = fs.mkdtempSync(path.join(os.tmpdir(), 'uz-oc2-'))
+  try {
+    let db = new DatabaseSync(path.join(v1, 'opencode.db'))
+    db.exec(`CREATE TABLE session (id text primary key, parent_id text, directory text, model text, cost real, tokens_input int, tokens_output int, tokens_cache_read int, tokens_cache_write int, time_updated int, time_archived int);
+      CREATE TABLE message (id text, session_id text, data text);
+      INSERT INTO session VALUES ('ses_old', NULL, '/p', NULL, 0, 0, 0, 0, 0, 1, NULL);
+      INSERT INTO session VALUES ('ses_new', NULL, '/p', '{"id":"big-pickle","providerID":"opencode"}', 0.25, 1000, 50, 400, 10, 5, NULL);
+      INSERT INTO session VALUES ('ses_child', 'ses_new', '/p', NULL, 0, 0, 0, 0, 0, 9, NULL);
+      INSERT INTO session VALUES ('ses_other', NULL, '/q', NULL, 0, 0, 0, 0, 0, 7, NULL);
+      INSERT INTO message VALUES ('m1', 'ses_new', '{"role":"user"}'), ('m2', 'ses_new', '{"role":"assistant"}'), ('m3', 'ses_new', '{"role":"assistant"}');`)
+    db.close()
+    assert.deepEqual(latestOpencodeSession(v1, '/p'), { id: 'ses_new' })
+    assert.equal(latestOpencodeSession(v1, '/none'), undefined)
+    const sp = opencodeSpend(v1, 'ses_new')
+    assert.equal(sp.cost, 0.25)
+    assert.equal(sp.model, 'big-pickle')
+    assert.equal(sp.replies, 2)
+    assert.equal(sp.subagents, 1)
+    assert.equal(sp.tokens, 1060)
+    assert.equal(sp.cacheRead, 400)
+
+    db = new DatabaseSync(path.join(v2, 'opencode.db'))
+    db.exec(`CREATE TABLE session_v2 (id text primary key, directory text, model text, cost real, tokens_input int, tokens_output int, tokens_cache_read int, tokens_cache_write int, time_updated int, time_busy int, time_idle int);
+      INSERT INTO session_v2 VALUES ('ses_a', '/p', NULL, 1.5, 10, 20, 0, 0, 3, 100, 50);`)
+    db.close()
+    assert.deepEqual(latestOpencodeSession(v2, '/p'), { id: 'ses_a', busy: true })
+    assert.equal(opencodeSpend(v2, 'ses_a').cost, 1.5)
+    assert.equal(latestOpencodeSession(path.join(v2, 'missing'), '/p'), undefined)
+  } finally {
+    fs.rmSync(v1, { recursive: true, force: true })
+    fs.rmSync(v2, { recursive: true, force: true })
+  }
 })

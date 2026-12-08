@@ -146,6 +146,49 @@ export function codexAccount(dir: string, launch: McpLaunch | null): void {
   if (next !== text) fs.writeFileSync(file, next)
 }
 
+/**
+ * Puts `value` at `key` of an object in a JSON settings file (or removes it when
+ * value is undefined), keeping everything else. A file that does not parse
+ * (comments, a typo) is left alone rather than rewritten.
+ */
+function setJsonEntry(file: string, section: string, value: unknown): void {
+  let data: Record<string, unknown> = {}
+  if (fs.existsSync(file)) {
+    const read = readJson(file)
+    if (!read || typeof read !== 'object' || Array.isArray(read)) return
+    data = read
+  } else if (value === undefined) return
+  const sec = (data[section] && typeof data[section] === 'object' ? data[section] : {}) as Record<string, unknown>
+  if (JSON.stringify(sec.uzterm) === JSON.stringify(value)) return
+  const next = { ...sec }
+  if (value === undefined) delete next.uzterm
+  else next.uzterm = value
+  data[section] = next
+  if (value === undefined && !Object.keys(next).length) delete data[section]
+  fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n')
+}
+
+/**
+ * Gemini CLI: `mcpServers` in `<dir>/settings.json` (the user scope). The long
+ * timeout lets wait_for_pane wait up to ten minutes.
+ */
+export function geminiAccount(dir: string, launch: McpLaunch | null): void {
+  if (!fs.existsSync(dir)) return
+  const value = launch ? { command: launch.command, args: launch.args, env: launch.env, timeout: 660000 } : undefined
+  setJsonEntry(join(dir, 'settings.json'), 'mcpServers', value)
+}
+
+/** OpenCode: a local server under `mcp` in `<dir>/opencode.json`. */
+export function opencodeAccount(dir: string, launch: McpLaunch | null): void {
+  if (!fs.existsSync(dir)) return
+  const value = launch ? { type: 'local', command: [launch.command, ...launch.args], environment: launch.env, enabled: true } : undefined
+  // OpenCode starts out with opencode.jsonc; edited only while it holds no comments.
+  const json = join(dir, 'opencode.json')
+  const file = fs.existsSync(json) || !fs.existsSync(join(dir, 'opencode.jsonc')) ? json : join(dir, 'opencode.jsonc')
+  if (value && !fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify({ $schema: 'https://opencode.ai/config.json' }, null, 2) + '\n')
+  setJsonEntry(file, 'mcp', value)
+}
+
 /** Makes every account's agent find (or stop finding) UzTerm's tools. */
 export async function registerAgentTools(profiles: Profile[], launch: McpLaunch | null, log: (...a: unknown[]) => void = () => undefined): Promise<void> {
   const claude = new Set([join(homedir(), '.claude')])
@@ -160,6 +203,15 @@ export async function registerAgentTools(profiles: Profile[], launch: McpLaunch 
       codexAccount(dir, launch)
     } catch (e) {
       log('register codex', dir, (e as Error).message)
+    }
+  }
+  const gemini = join(process.env.GEMINI_CLI_HOME || homedir(), '.gemini')
+  const opencode = process.env.XDG_CONFIG_HOME ? join(process.env.XDG_CONFIG_HOME, 'opencode') : join(homedir(), '.config', 'opencode')
+  for (const [name, fn, dir] of [['gemini', geminiAccount, gemini], ['opencode', opencodeAccount, opencode]] as const) {
+    try {
+      fn(dir, launch)
+    } catch (e) {
+      log(`register ${name}`, dir, (e as Error).message)
     }
   }
 }

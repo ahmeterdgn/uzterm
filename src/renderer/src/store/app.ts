@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AccountUsage, AgentSpend, TelegramState, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, UpdateState, VaultSession, Workspace, SidebarLayout, SideFolder, SavedPane, PaneNode } from '@shared/types'
+import type { AccountUsage, AgentKind, AgentSpend, TelegramState, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, UpdateState, VaultSession, Workspace, SidebarLayout, SideFolder, SavedPane, PaneNode } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import { uz } from '../api'
 import { setLang, t, type UiLang } from '../lib/i18n'
@@ -9,6 +9,7 @@ import { baseName, clock } from '../lib/format'
 import { defaultHome, load, profileForHome, profileHome, resumeAgent, resumeLaunch, type LaunchSpec } from '../lib/launch'
 import { focusTerminal } from '../lib/terms'
 import { telegramAgentEvent, telegramReady } from '../lib/telegram'
+import { AGENTS, agentShort } from '@shared/agents'
 
 export type View = 'terminal' | 'vault' | 'usage' | 'accounts' | 'settings'
 
@@ -151,7 +152,7 @@ export function paneTitle(paneId: string, s: AppState = get()): string {
   if (pane.label) return pane.label
   const m = s.metas[pane.sessionId]
   if (m?.agent?.name) return m.agent.name
-  if (m?.agent) return m.agent.kind === 'claude' ? 'Claude' : 'Codex'
+  if (m?.agent) return agentShort(m.agent.kind)
   if (m?.foreground) return m.foreground
   return baseName(paneCwd(paneId, s), s.home) || 'zsh'
 }
@@ -413,7 +414,7 @@ function busyThing(paneId: string): string | null {
   const s = get()
   const m = paneMeta(paneId, s)
   if (!m || !m.alive) return null
-  if (m.agent) return m.agent.status === 'busy' ? t('confirm.close.agent', { name: paneTitle(paneId, s) }) : t('confirm.close.body', { prog: m.agent.kind === 'claude' ? 'Claude' : 'Codex' })
+  if (m.agent) return m.agent.status === 'busy' ? t('confirm.close.agent', { name: paneTitle(paneId, s) }) : t('confirm.close.body', { prog: agentShort(m.agent.kind) })
   if (m.foreground) return t('confirm.close.body', { prog: m.foreground })
   return null
 }
@@ -455,8 +456,8 @@ export async function switchAccount(paneId: string, profileId: string, prompt?: 
   const meta = paneMeta(paneId, s)
   const agent = meta?.agent
   const to = profileById(profileId, s)
-  if (!pane || !agent?.sessionId || !to || to.kind !== agent.kind) return t('switch.noAgent')
-  const kind = agent.kind
+  if (!pane || !agent?.sessionId || !to || to.kind !== agent.kind || !AGENTS[agent.kind].accounts) return t('switch.noAgent')
+  const kind = agent.kind as 'claude' | 'codex'
   const sessionId = agent.sessionId
   const from = agent.home || defaultHome(kind, s.home)
   const toHome = profileHome(to, s.home)
@@ -1097,7 +1098,7 @@ function agentFinished(paneId: string, meta: SessionMeta): void {
   const profile = paneProfile(paneId, s)
   void uz.app.notify({
     title: t('notify.done', { name: paneTitle(paneId, s) }),
-    body: t('notify.doneBody', { project: baseName(meta.agent?.cwd || meta.cwd, s.home), account: profile?.name || (meta.agent?.kind === 'codex' ? 'Codex' : 'Claude') }),
+    body: t('notify.doneBody', { project: baseName(meta.agent?.cwd || meta.cwd, s.home), account: profile?.name || agentShort(meta.agent?.kind, 'Claude') }),
     paneId,
     silent: !s.settings.notifySound
   })
@@ -1116,7 +1117,7 @@ function agentWaiting(paneId: string, meta: SessionMeta): void {
   const permission = meta.agent?.waitingFor === 'permission prompt'
   void uz.app.notify({
     title: t(permission ? 'notify.permission' : 'notify.question', { name: paneTitle(paneId, s) }),
-    body: t('notify.doneBody', { project: baseName(meta.agent?.cwd || meta.cwd, s.home), account: profile?.name || (meta.agent?.kind === 'codex' ? 'Codex' : 'Claude') }),
+    body: t('notify.doneBody', { project: baseName(meta.agent?.cwd || meta.cwd, s.home), account: profile?.name || agentShort(meta.agent?.kind, 'Claude') }),
     paneId,
     silent: !s.settings.notifySound
   })
@@ -1195,16 +1196,17 @@ uz.vault.onUpdate(() => void refreshVault())
 uz.update.onState((update) => useApp.setState({ update }))
 uz.telegram.onState((telegram) => set({ telegram }))
 uz.settings.onChanged((settings) => set({ settings }))
+uz.profiles.onChanged((profiles) => set({ profiles }))
 
 // What each running conversation has used, for the pane headers.
 let spendBusy = false
 async function refreshSpend(): Promise<void> {
   if (spendBusy || document.hidden) return
   const s = get()
-  const list = new Map<string, { kind: 'claude' | 'codex'; sessionId: string; home?: string }>()
+  const list = new Map<string, { kind: AgentKind; sessionId: string; home?: string }>()
   for (const id of Object.keys(s.panes)) {
     const a = paneMeta(id, s)?.agent
-    if (a?.sessionId) list.set(a.sessionId, { kind: a.kind, sessionId: a.sessionId, home: a.home })
+    if (a?.sessionId && a.kind !== 'gemini') list.set(a.sessionId, { kind: a.kind, sessionId: a.sessionId, home: a.home })
   }
   if (!list.size) return
   spendBusy = true
@@ -1221,3 +1223,7 @@ async function refreshSpend(): Promise<void> {
 }
 setInterval(() => void refreshSpend(), 8000)
 setTimeout(() => void refreshSpend(), 1500)
+
+// The README screenshots (scripts/screenshots.mjs) fill the window with demo
+// accounts and sessions through this. Development builds started with UZTERM_DEMO only.
+if (new URLSearchParams(location.search).get('demo') === '1') (window as unknown as { __uzDemo: unknown }).__uzDemo = { useApp }

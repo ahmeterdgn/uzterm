@@ -45,6 +45,7 @@ function isNoise(text: string): boolean {
     t.startsWith('<system-reminder>') ||
     t.startsWith('<bash-') ||
     t.startsWith('<user-prompt-submit-hook>') ||
+    t.startsWith('<task-notification>') ||
     t.startsWith('Caveat: The messages below') ||
     t.startsWith('<environment_context>') ||
     t.startsWith('<user_instructions>') ||
@@ -255,6 +256,12 @@ function toolSummary(name: string, input: Record<string, any> | undefined): stri
   return v ? `${name}: ${oneLine(String(v), 160)}` : name
 }
 
+/** "Background task failed: …" from a <task-notification> block, or '' when there is nothing to say. */
+export function taskNote(text: string): string {
+  const summary = /<summary>([\s\S]*?)<\/summary>/.exec(text)?.[1]?.trim()
+  return summary ? oneLine(summary, 200) : ''
+}
+
 /** The readable part of a conversation: prompts, replies and tool calls. */
 export async function transcript(file: string, kind: AgentKind, max = 800): Promise<TranscriptEntry[]> {
   const out: TranscriptEntry[] = []
@@ -277,6 +284,17 @@ export async function transcript(file: string, kind: AgentKind, max = 800): Prom
         if (d.toolUseResult || d.isMeta) continue
         const text = textOf(d.message?.content)
         if (!text) continue
+        // Claude Code's recap after compacting, and notices from background
+        // tasks, arrive as "user" lines but were not typed by anyone.
+        if (d.isCompactSummary) {
+          push({ role: 'summary', text, ts })
+          continue
+        }
+        if ((d.origin?.kind && d.origin.kind !== 'human') || text.trimStart().startsWith('<task-notification>')) {
+          const note = taskNote(text)
+          if (note) push({ role: 'system', text: note, ts })
+          continue
+        }
         const cmd = /<command-name>([^<]*)<\/command-name>/.exec(text)
         if (cmd) push({ role: 'system', text: cmd[1].trim(), ts })
         else if (!isNoise(text)) push({ role: 'user', text, ts })

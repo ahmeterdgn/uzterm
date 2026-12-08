@@ -398,3 +398,76 @@ test('file paths in terminal text, without web addresses', async () => {
   const m = findPaths('x /a/b.txt:12 y')[0]
   assert.equal('x /a/b.txt:12 y'.slice(m.start, m.end), '/a/b.txt:12')
 })
+
+test('Gemini CLI and OpenCode are recognized from their command lines', async () => {
+  const { agentKindOf } = await import('../src/daemon/watch.ts')
+  assert.equal(agentKindOf('gemini'), 'gemini')
+  assert.equal(agentKindOf('node /opt/homebrew/lib/node_modules/@google/gemini-cli/dist/index.js'), 'gemini')
+  assert.equal(agentKindOf('node /usr/local/lib/node_modules/@google/gemini-cli/bundle/gemini.js -i hi'), 'gemini')
+  assert.equal(agentKindOf('/opt/homebrew/Cellar/opencode/1.18.30_2/bin/opencode'), 'opencode')
+  assert.equal(agentKindOf('opencode --continue'), 'opencode')
+  assert.equal(agentKindOf('node /usr/lib/node_modules/opencode-ai/bin/opencode'), 'opencode')
+  assert.equal(agentKindOf('/usr/lib/node_modules/opencode-ai/node_modules/opencode-linux-x64/bin/opencode'), 'opencode')
+  assert.equal(agentKindOf('"C:\\Users\\me\\AppData\\Roaming\\npm\\gemini.cmd"'), 'gemini')
+  assert.equal(agentKindOf('vim gemini-notes.md'), null)
+})
+
+test('agents without a status file are busy after steady output and idle after quiet', async () => {
+  const { ActivityTracker } = await import('../src/daemon/watch.ts')
+  const a = new ActivityTracker()
+  const t0 = 1_000_000
+  assert.equal(a.status('s', t0 - 60_000, t0), 'idle', 'nothing written for a minute')
+  assert.equal(a.status('s', t0, t0), 'idle', 'a key press is not work')
+  assert.equal(a.status('s', t0 + 2000, t0 + 2000), 'idle')
+  assert.equal(a.status('s', t0 + 5500, t0 + 5500), 'busy', 'five seconds of steady output')
+  assert.equal(a.status('s', t0 + 5500, t0 + 7000), 'busy', 'a short pause keeps it working')
+  assert.equal(a.status('s', t0 + 5500, t0 + 9000), 'idle', 'three quiet seconds: done')
+  assert.equal(a.status('s', t0 + 9500, t0 + 9500), 'idle', 'starts counting again')
+})
+
+test('launching Gemini CLI and OpenCode: new, continue, prompt, resume', () => {
+  const gem = { id: 'gemini', name: 'Gemini', kind: 'gemini', color: '#fff', command: 'gemini', home: '/h/.gemini' }
+  const oc = { id: 'opencode', name: 'OpenCode', kind: 'opencode', color: '#fff', command: 'opencode', home: '/h/.config/opencode' }
+  assert.equal(newAgentLaunch(gem, 'new').launch, 'gemini')
+  assert.equal(newAgentLaunch(gem, 'continue', 'fix it').launch, "gemini --resume latest --prompt-interactive 'fix it'")
+  assert.equal(newAgentLaunch(oc, 'continue').launch, 'opencode --continue')
+  assert.equal(newAgentLaunch(oc, 'new', 'hi there').launch, "opencode --prompt 'hi there'")
+  const r = resumeLaunch([gem, oc], 'opencode', 'ses_abc', undefined, '/h')
+  assert.equal(r.launch, 'opencode --session ses_abc')
+  assert.equal(r.profileId, 'opencode')
+  assert.equal(r.env, undefined)
+  assert.equal(resumeLaunch([gem], 'gemini', 'g-1', undefined, '/h').launch, 'gemini --resume g-1')
+})
+
+test('vault transcript: compaction recap folds away, background task notices are not your messages', async () => {
+  const { transcript } = await import('../src/main/vault/parse.ts')
+  const fsm = await import('node:fs')
+  const osm = await import('node:os')
+  const pathm = await import('node:path')
+  const dir = fsm.mkdtempSync(pathm.join(osm.tmpdir(), 'uz-tx-'))
+  const file = pathm.join(dir, 's.jsonl')
+  const ts = '2026-12-08T10:00:00.000Z'
+  const lines = [
+    { type: 'user', timestamp: ts, message: { role: 'user', content: 'hello there' } },
+    { type: 'user', timestamp: ts, isCompactSummary: true, isVisibleInTranscriptOnly: true, message: { role: 'user', content: 'This session is being continued from a previous conversation.\n```\nlong line\n```' } },
+    { type: 'user', timestamp: ts, origin: { kind: 'task-notification' }, message: { role: 'user', content: '<task-notification>\n<task-id>x</task-id>\n<status>failed</status>\n<summary>Background command "build" failed with exit code 1</summary>\n</task-notification>' } },
+    { type: 'assistant', timestamp: ts, message: { id: 'm1', role: 'assistant', content: [{ type: 'text', text: 'hi' }] } }
+  ]
+  fsm.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n') + '\n')
+  const out = await transcript(file, 'claude')
+  fsm.rmSync(dir, { recursive: true, force: true })
+  assert.deepEqual(out.map((e) => e.role), ['user', 'summary', 'system', 'assistant'])
+  assert.equal(out[2].text, 'Background command "build" failed with exit code 1')
+  assert.equal(out.filter((e) => e.role === 'user').length, 1)
+})
+
+test('Gemini CLI state comes from its window title', async () => {
+  const { titleStatus } = await import('../src/daemon/watch.ts')
+  assert.equal(titleStatus('◇  Ready (uzterm)                                  '), 'idle')
+  assert.equal(titleStatus('✋  Action Required (uzterm)'), 'waiting')
+  assert.equal(titleStatus('✦  Working… (uzterm)'), 'busy')
+  assert.equal(titleStatus('✦  Reading the build script'), 'busy')
+  assert.equal(titleStatus('⏲  Working… (uzterm)'), 'busy')
+  assert.equal(titleStatus('Gemini CLI (uzterm)'), undefined)
+  assert.equal(titleStatus(''), undefined)
+})

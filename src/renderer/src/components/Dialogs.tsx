@@ -10,6 +10,7 @@ import { Logo, Wordmark } from './Logo'
 import { Avatar, MiniLimits } from './bits'
 import { load, profileHome } from '../lib/launch'
 import { useShallow } from 'zustand/react/shallow'
+import { agentShort } from '@shared/agents'
 
 export function RenameDialog({ paneId }: { paneId: string }) {
   useLang()
@@ -196,7 +197,7 @@ export function SwitchAccountDialog({ paneId, mode: initial = 'switch' }: { pane
     if (e) setErr(t('switch.failed', { err: e }))
     else closeOverlay()
   }
-  const kindName = agent?.kind === 'codex' ? 'Codex' : 'Claude'
+  const kindName = agentShort(agent?.kind, 'Claude')
   const row = (p: Profile, tag?: React.ReactNode) => (
     <button key={p.id} className="switch-row" disabled={!!busy} title={profileHome(p, home)} onClick={() => void pick(p.id)}>
       <span className="chip-dot" style={{ background: p.color }} />

@@ -133,6 +133,28 @@ export async function detectProfiles(): Promise<Profile[]> {
   return out
 }
 
+/**
+ * Gemini CLI and OpenCode, when installed (their settings folder exists or the
+ * command runs). One profile each: they keep a single account.
+ */
+export async function detectOtherAgents(): Promise<Profile[]> {
+  const h = homedir()
+  const out: Profile[] = []
+  const others = [
+    { kind: 'gemini' as const, name: 'Gemini', dirs: ['.gemini'], color: '#4E8DF5' },
+    { kind: 'opencode' as const, name: 'OpenCode', dirs: ['.config/opencode', '.local/share/opencode'], color: '#F5A524' }
+  ]
+  for (const o of others) {
+    const found = o.dirs.some((d) => isDir(join(h, d))) || (await commandExists(o.kind))
+    if (!found) continue
+    // OpenCode 2 runs conversations in one shared service unless told otherwise;
+    // in its own process the agent tools can tell which pane it is in.
+    const command = o.kind === 'opencode' && (await majorVersion('opencode')) >= 2 ? 'opencode --standalone' : o.kind
+    out.push({ id: o.kind, name: o.name, kind: o.kind, color: o.color, home: join(h, o.dirs[0]), command, detected: true })
+  }
+  return out
+}
+
 /** Adds newly found accounts to the saved list without touching the user's edits. */
 export function mergeProfiles(saved: Profile[], detected: Profile[]): Profile[] {
   const list = [...saved]
@@ -201,6 +223,16 @@ export function createAccount(input: NewAccountInput, existing: Profile[]): { pr
     auth: 'unknown'
   }
   return { profile, aliasAdded }
+}
+
+/** The major version a command reports with --version, or 0. */
+export function majorVersion(cmd: string): Promise<number> {
+  if (!/^[\w.-]+$/.test(cmd)) return Promise.resolve(0)
+  const done = (resolve: (n: number) => void) => (err: Error | null, out: string) => resolve(err ? 0 : Number(/(\d+)\.\d+/.exec(out)?.[1]) || 0)
+  return new Promise((resolve) => {
+    if (process.platform === 'win32') execFile(cmd, ['--version'], { timeout: 15000, windowsHide: true, shell: true }, done(resolve))
+    else execFile(process.env.SHELL || '/bin/zsh', ['-lc', `${cmd} --version`], { timeout: 15000 }, done(resolve))
+  })
 }
 
 /** Is a command available in the user's login shell? */

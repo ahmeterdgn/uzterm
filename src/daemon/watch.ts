@@ -4,7 +4,9 @@
 import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { basename, join } from 'node:path'
+import { homedir } from 'node:os'
 import type { AgentInfo, AgentKind } from '../shared/types'
+import { latestOpencodeSession, opencodeDataDir } from '../shared/opencode'
 
 export interface Proc {
   pid: number
@@ -99,6 +101,8 @@ export function agentKindOf(command: string): AgentKind | null {
   if (exe === 'claude' || /\/claude\/versions\/[^/\s]+$/.test(firstToken(command))) return 'claude'
   if (/@anthropic-ai\/claude-code\/cli(\.m?js)?"?(\s|$)/.test(cmd)) return 'claude'
   if (exe === 'codex' || /@openai\/codex\/bin\/codex(\.js)?"?(\s|$)/.test(cmd)) return 'codex'
+  if (exe === 'gemini' || /@google\/gemini-cli(-[\w-]+)?\/(dist|bundle)\/[\w./-]*\.m?js"?(\s|$)/.test(cmd)) return 'gemini'
+  if (exe === 'opencode' || exe === 'opencode2' || /\/opencode-ai\/bin\/opencode(\.js)?"?(\s|$)|\/opencode-(darwin|linux|windows)-[\w-]+\/bin\/opencode/.test(cmd)) return 'opencode'
   return null
 }
 
@@ -149,7 +153,64 @@ export class AgentResolver {
 
   async resolve(pid: number, kind: AgentKind, startedCwd: string): Promise<AgentInfo> {
     if (kind === 'claude') return this.resolveClaude(pid)
-    return this.resolveCodex(pid, startedCwd)
+    if (kind === 'codex') return this.resolveCodex(pid, startedCwd)
+    if (kind === 'gemini') return this.resolveGemini(pid, startedCwd)
+    return this.resolveOpencode(pid, startedCwd)
+  }
+
+  opencodeHome = opencodeDataDir()
+  private opencodeCache = new Map<number, { at: number; info: Partial<AgentInfo> }>()
+
+  /** OpenCode: the conversation last touched in the pane's folder, from its database. */
+  private async resolveOpencode(pid: number, cwd: string): Promise<AgentInfo> {
+    const cached = this.opencodeCache.get(pid)
+    // OpenCode 2 marks busy conversations in the database, so look more often there.
+    let info = cached && Date.now() - cached.at < (cached.info.status === 'unknown' ? 10000 : 1500) ? cached.info : undefined
+    if (!info) {
+      const s = cwd ? latestOpencodeSession(this.opencodeHome, cwd) : undefined
+      info = s ? { sessionId: s.id, home: this.opencodeHome, status: s.busy === undefined ? 'unknown' : s.busy ? 'busy' : 'idle' } : { status: 'unknown' }
+      this.opencodeCache.set(pid, { at: Date.now(), info })
+    }
+    return { kind: 'opencode', pid, cwd, status: 'unknown', ...info }
+  }
+
+  geminiHome = join(process.env.GEMINI_CLI_HOME || homedir(), '.gemini')
+  private geminiCache = new Map<number, { at: number; info: Partial<AgentInfo> }>()
+
+  /**
+   * Gemini CLI keeps each folder's conversations in `~/.gemini/tmp/<slug>/chats`,
+   * the slug listed in `projects.json`. The newest file there is the one this
+   * process writes (it is created as the session starts).
+   */
+  private async resolveGemini(pid: number, cwd: string): Promise<AgentInfo> {
+    const cached = this.geminiCache.get(pid)
+    if (cached && Date.now() - cached.at < 15000) return { kind: 'gemini', pid, cwd, status: 'unknown', ...cached.info }
+    let info: Partial<AgentInfo> = {}
+    try {
+      const reg = JSON.parse(await fs.readFile(join(this.geminiHome, 'projects.json'), 'utf8'))
+      const slug = reg?.projects?.[cwd] ?? reg?.projects?.[cwd.toLowerCase()]
+      if (typeof slug === 'string' && /^[\w.-]+$/.test(slug)) {
+        const dir = join(this.geminiHome, 'tmp', slug, 'chats')
+        let best: { mtime: number; file: string } | null = null
+        for (const n of await fs.readdir(dir)) {
+          if (!n.startsWith('session-') || !n.endsWith('.jsonl')) continue
+          const st = await fs.stat(join(dir, n))
+          if (!best || st.mtimeMs > best.mtime) best = { mtime: st.mtimeMs, file: join(dir, n) }
+        }
+        if (best) {
+          const fh = await fs.open(best.file, 'r')
+          const buf = Buffer.alloc(4096)
+          const { bytesRead } = await fh.read(buf, 0, buf.length, 0)
+          await fh.close()
+          const meta = JSON.parse(buf.subarray(0, bytesRead).toString('utf8').split('\n')[0])
+          if (typeof meta.sessionId === 'string') info = { sessionId: meta.sessionId, home: this.geminiHome }
+        }
+      }
+    } catch {
+      /* no conversations yet */
+    }
+    this.geminiCache.set(pid, { at: Date.now(), info })
+    return { kind: 'gemini', pid, cwd, status: 'unknown', ...info }
   }
 
   private async resolveClaude(pid: number): Promise<AgentInfo> {
@@ -222,6 +283,8 @@ export class AgentResolver {
   forget(alive: Set<number>): void {
     for (const pid of this.claudeHomeOfPid.keys()) if (!alive.has(pid)) this.claudeHomeOfPid.delete(pid)
     for (const pid of this.codexCache.keys()) if (!alive.has(pid)) this.codexCache.delete(pid)
+    for (const pid of this.geminiCache.keys()) if (!alive.has(pid)) this.geminiCache.delete(pid)
+    for (const pid of this.opencodeCache.keys()) if (!alive.has(pid)) this.opencodeCache.delete(pid)
   }
 }
 
@@ -251,4 +314,45 @@ export async function reniceTree(pids: number[]): Promise<void> {
     return
   }
   await run('renice', ['10', '-p', ...pids.map(String)])
+}
+
+// Agents with no status file (Codex, Gemini CLI, OpenCode) are judged by their
+// screen: while they work they redraw it all the time (spinners, timers,
+// streaming text); waiting for you, they are still. A few seconds of steady
+// output count as working, so typing a prompt does not; three quiet seconds
+// count as done.
+export class ActivityTracker {
+  static readonly BUSY_AFTER = 5000
+  static readonly QUIET = 3000
+  private state = new Map<string, { since: number; busy: boolean }>()
+
+  status(id: string, lastOutputAt: number, now = Date.now()): 'busy' | 'idle' {
+    const a = this.state.get(id) || { since: 0, busy: false }
+    if (now - lastOutputAt >= ActivityTracker.QUIET) {
+      a.since = 0
+      a.busy = false
+    } else {
+      if (!a.since) a.since = now
+      if (now - a.since >= ActivityTracker.BUSY_AFTER) a.busy = true
+    }
+    this.state.set(id, a)
+    return a.busy ? 'busy' : 'idle'
+  }
+
+  forget(id: string): void {
+    this.state.delete(id)
+  }
+}
+
+/**
+ * Gemini CLI names the terminal after what it is doing: "◇  Ready (folder)",
+ * "✋  Action Required (folder)", "✦  Working… (folder)" or "⏲  Working…".
+ */
+export function titleStatus(title: string | undefined): 'busy' | 'idle' | 'waiting' | undefined {
+  const t = (title || '').trim()
+  if (!t) return undefined
+  if (t.startsWith('✋') || /^Action Required\b/.test(t)) return 'waiting'
+  if (t.startsWith('✦') || t.startsWith('⏲') || /^Working…/.test(t)) return 'busy'
+  if (t.startsWith('◇') || /^Ready\b/.test(t)) return 'idle'
+  return undefined
 }

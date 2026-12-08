@@ -9,10 +9,11 @@ import { registerAgentTools, startToolServer, type McpLaunch } from './agentTool
 import type { ToolAsk, ToolReply } from '../shared/agentTools'
 import { paths, expandTilde } from '../shared/paths'
 import type { AttachReply, ListReply } from '../shared/protocol'
-import { DEFAULT_SETTINGS, LIGHT_THEME_IDS, type AccountUsage, type CreateSessionOptions, type Profile, type RecentProject, type SessionMeta, type Settings, type TelegramOut, type TelegramRequest, type Workspace } from '../shared/types'
+import { DEFAULT_SETTINGS, LIGHT_THEME_IDS, type AccountUsage, type AgentKind, type CreateSessionOptions, type Profile, type RecentProject, type SessionMeta, type Settings, type TelegramOut, type TelegramRequest, type Workspace } from '../shared/types'
+import { AGENTS, isAgentKind } from '../shared/agents'
 import { DaemonClient } from './daemon'
 import { JsonFile, readJson, writeJson } from './store'
-import { commandExists, createAccount, detectProfiles, mergeProfiles, type NewAccountInput } from './profiles'
+import { commandExists, createAccount, detectOtherAgents, detectProfiles, mergeProfiles, type NewAccountInput } from './profiles'
 import { usageFor } from './usage'
 import { Vault } from './vault'
 import { transcript, transcriptMarkdown } from './vault/parse'
@@ -292,7 +293,8 @@ function createWindow(): void {
   })
 
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL)
-  else void win.loadFile(join(__dirname, '../renderer/index.html'))
+  // scripts/screenshots.mjs stages demo accounts and sessions; never in a packaged app.
+  else void win.loadFile(join(__dirname, '../renderer/index.html'), process.env.UZTERM_DEMO && !app.isPackaged ? { query: { demo: '1' } } : undefined)
 }
 
 function menu(): void {
@@ -391,10 +393,11 @@ function registerIpc(): void {
     toolAsks.get(id)?.(r)
     toolAsks.delete(id)
   })
-  handle('agent:spend', async (list: { kind: HandoffKind; sessionId: string; home?: string }[]) => {
+  handle('agent:spend', async (list: { kind: AgentKind; sessionId: string; home?: string }[]) => {
     const out: Record<string, unknown> = {}
     for (const a of (list || []).slice(0, 40)) {
-      const home = a.home || join(homedir(), a.kind === 'codex' ? '.codex' : '.claude')
+      if (!isAgentKind(a.kind)) continue
+      const home = a.home || join(homedir(), AGENTS[a.kind].homeDir)
       out[a.sessionId] = await spendOf(a.kind, home, a.sessionId)
     }
     return out
@@ -655,6 +658,21 @@ app.on('open-file', (e, path) => {
   }
 })
 
+/** Offers Gemini CLI and OpenCode once, when they turn up on this computer. */
+async function addOtherAgents(): Promise<void> {
+  const known = settings.get().knownAgents || []
+  const fresh = (await detectOtherAgents()).filter((p) => !known.includes(p.kind))
+  if (!fresh.length) return
+  const list = profiles.get()
+  const add = fresh.filter((p) => !list.some((x) => x.kind === p.kind))
+  const next = [...list.filter((p) => p.kind !== 'shell'), ...add, ...list.filter((p) => p.kind === 'shell')]
+  profiles.set(next)
+  settings.set({ ...settings.get(), knownAgents: [...known, ...fresh.map((p) => p.kind)] })
+  send('profiles:changed', next)
+  send('settings:changed', settings.get())
+  syncAgentTools()
+}
+
 app.whenReady().then(async () => {
   if (!profiles.get().length) profiles.set(mergeProfiles([], await detectProfiles()))
   else profiles.set(mergeProfiles(profiles.get(), []))
@@ -677,6 +695,7 @@ app.whenReady().then(async () => {
     (...a) => console.warn(...a)
   )
   syncAgentTools()
+  void addOtherAgents().catch(() => undefined)
   vault.refresh()
   setInterval(() => vault.refresh(), 45000)
   app.on('activate', () => {

@@ -7,6 +7,7 @@ import { clock, tokens } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
 import { Avatar, Bar, Ring, resetText, windowLabel } from '../components/bits'
 import { useShallow } from 'zustand/react/shallow'
+import { agentName } from '@shared/agents'
 
 function UsageCard({ p, u }: { p: Profile; u?: AccountUsage }) {
   useLang()
@@ -29,7 +30,7 @@ function UsageCard({ p, u }: { p: Profile; u?: AccountUsage }) {
             {u?.plan && <span className="badge">{u.plan}</span>}
             {u?.extraUsage && <span className="badge ok">{t('usage.extra')}</span>}
           </div>
-          <div className="uc-email">{u?.email || (p.kind === 'codex' ? 'ChatGPT · Codex' : 'Claude Code')}</div>
+          <div className="uc-email">{u?.email || (p.kind === 'codex' ? 'ChatGPT · Codex' : agentName(p.kind, 'Claude Code'))}</div>
         </div>
         {liveCount > 0 && <span className="badge live">{t('usage.active', { n: liveCount })}</span>}
       </div>

@@ -1,6 +1,6 @@
 // Types shared by the daemon, the main process and the renderer.
 
-export type AgentKind = 'claude' | 'codex'
+export type AgentKind = 'claude' | 'codex' | 'gemini' | 'opencode'
 
 /** An AI agent CLI detected inside a terminal session's process tree. */
 export interface AgentInfo {
@@ -118,7 +118,7 @@ export interface DaemonStatus {
 // ---------------------------------------------------------------------------
 // Accounts ("profiles")
 
-export type ProfileKind = 'claude' | 'codex' | 'shell' | 'custom'
+export type ProfileKind = 'claude' | 'codex' | 'gemini' | 'opencode' | 'shell' | 'custom'
 
 export interface Profile {
   id: string
@@ -200,7 +200,8 @@ export interface VaultSession {
 }
 
 export interface TranscriptEntry {
-  role: 'user' | 'assistant' | 'tool' | 'system'
+  /** summary: Claude Code's recap of the part of the conversation it compacted. */
+  role: 'user' | 'assistant' | 'tool' | 'system' | 'summary'
   text: string
   ts?: number
   tool?: string
@@ -352,6 +353,8 @@ export interface Settings {
   telegramControl: boolean
   /** Agents in UzTerm get tools to see and use its panes (MCP). */
   agentTools: boolean
+  /** Agent kinds already offered once (so a removed one does not come back). */
+  knownAgents: string[]
   /** Download new versions in the background; they install on the next restart. */
   autoUpdate: boolean
   sidebarWidth: number
@@ -404,6 +407,7 @@ export const DEFAULT_SETTINGS: Settings = {
   telegramScreen: true,
   telegramControl: true,
   agentTools: true,
+  knownAgents: [],
   autoUpdate: true,
   sidebarWidth: 260,
   sidebarHidden: false,

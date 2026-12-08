@@ -85,6 +85,7 @@ export interface Uz {
     save(list: Profile[]): Promise<Profile[]>
     detect(): Promise<Profile[]>
     create(input: { kind: 'claude' | 'codex'; name: string; color: string; addAlias: boolean }): Promise<{ profile: Profile; aliasAdded: boolean; profiles: Profile[] }>
+    onChanged(cb: (list: Profile[]) => void): () => void
   }
   usage: { get(force?: boolean): Promise<AccountUsage[]> }
   vault: {

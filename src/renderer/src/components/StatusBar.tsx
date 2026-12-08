@@ -5,6 +5,7 @@ import { activePaneId, paneMeta, paneProfile, setView, useApp } from '../store/a
 import { bytesKiB, tildify, tokens } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
 import { AccountChip, paneStatus, spendDetails, spendLabel, StatusDot, statusText, windowLabel } from './bits'
+import { agentShort } from '@shared/agents'
 
 export function StatusBar() {
   useLang()
@@ -34,7 +35,7 @@ export function StatusBar() {
         {profile && profile.kind !== 'shell' && <AccountChip profile={profile} small />}
         <span className="sb-status">
           <StatusDot status={status} size={7} />
-          {meta?.agent ? `${meta.agent.kind === 'claude' ? 'Claude' : 'Codex'} · ${statusText(status, meta)}` : statusText(status, meta)}
+          {meta?.agent ? `${agentShort(meta.agent.kind)} · ${statusText(status, meta)}` : statusText(status, meta)}
         </span>
         {meta?.restored && <span className="sb-tag">{t('pane.restored')}</span>}
       </div>

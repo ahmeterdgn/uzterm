@@ -277,6 +277,7 @@ const S = {
   'vault.exported': ['Saved to {path}', 'Kaydedildi: {path}'],
   'vault.count': ['{n} conversations', '{n} sohbet'],
   'vault.unknownAccount': ['Unknown account', 'Bilinmeyen hesap'],
+  'vault.compacted': ['Earlier part of the conversation was summarized', 'Konuşmanın önceki kısmı özetlendi'],
 
   'usage.title': ['Usage & Limits', 'Kullanım ve Limitler'],
   'usage.subtitle': ['Plan limits of every account, live. Pick the one with headroom before you start.', 'Tüm hesapların plan limitleri, canlı. Başlamadan önce limiti boş olanı seç.'],
@@ -347,7 +348,7 @@ const S = {
   'set.group.terminal': ['Terminal', 'Terminal'],
   'set.group.terminal.desc': ['The shell new panes start, and how the terminal behaves.', 'Yeni panellerin açtığı kabuk ve terminalin davranışı.'],
   'set.group.agents': ['Agents', 'Ajanlar'],
-  'set.group.agents.desc': ['Claude Code and Codex: resuming, accounts and what they may do in UzTerm.', 'Claude Code ve Codex: devam ettirme, hesaplar ve UzTerm\'de neler yapabilecekleri.'],
+  'set.group.agents.desc': ['Claude Code, Codex, Gemini CLI and OpenCode: resuming, accounts and what they may do in UzTerm.', 'Claude Code, Codex, Gemini CLI ve OpenCode: devam ettirme, hesaplar ve UzTerm\'de neler yapabilecekleri.'],
   'set.group.notify': ['Notifications', 'Bildirimler'],
   'set.group.notify.desc': ['Hear about agents that finish or need you, on this computer or on your phone.', 'İşini bitiren ya da seni bekleyen ajanlardan haberin olsun: bu bilgisayarda ya da telefonunda.'],
   'set.group.system': ['System', 'Sistem'],
@@ -355,8 +356,8 @@ const S = {
   'set.desktop': ['On this computer', 'Bu bilgisayarda'],
   'set.agentTools': ['Agents can use UzTerm', 'Ajanlar UzTerm\'ü kullanabilsin'],
   'set.agentToolsHint': [
-    'Claude Code and Codex get tools to see the other panes, read them, type into them and open new ones: "start the dev server beside you", "ask Codex in pane 3". Applies to agents started after the change.',
-    'Claude Code ve Codex diğer panelleri görme, okuma, onlara yazma ve yeni panel açma araçları alır: "geliştirme sunucusunu yanında başlat", "3. paneldeki Codex\'e sor". Değişiklikten sonra başlayan ajanlarda geçerli olur.'
+    'Claude Code, Codex, Gemini CLI and OpenCode get tools to see the other panes, read them, type into them and open new ones: "start the dev server beside you", "ask Codex in pane 3". Applies to agents started after the change.',
+    'Claude Code, Codex, Gemini CLI ve OpenCode diğer panelleri görme, okuma, onlara yazma ve yeni panel açma araçları alır: "geliştirme sunucusunu yanında başlat", "3. paneldeki Codex\'e sor". Değişiklikten sonra başlayan ajanlarda geçerli olur.'
   ],
   'set.lang': ['Language', 'Dil'],
   'set.lang.auto': ['System', 'Sistem'],

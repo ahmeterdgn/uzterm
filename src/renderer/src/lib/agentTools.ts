@@ -7,6 +7,7 @@ import { uz } from '../api'
 import { closePane, openTab, paneBySession, paneCwd, paneMeta, paneTitle, splitPane, useApp } from '../store/app'
 import { terms } from './terms'
 import { findPane, orderedPanes, screenText, sendKeys, typeInto } from './telegram'
+import { agentName } from '@shared/agents'
 
 /** Panes each agent opened (by its session), the only ones it may close. */
 const opened = new Map<string, Set<string>>()
@@ -53,7 +54,7 @@ function describe(paneId: string): string {
   if (!m) return 'starting'
   if (!m.alive) return `ended${m.exitCode !== undefined ? ` (exit ${m.exitCode})` : ''}`
   if (m.agent) {
-    const who = m.agent.kind === 'claude' ? 'Claude Code' : 'Codex'
+    const who = agentName(m.agent.kind)
     const st = m.agent.status === 'busy' ? 'working' : m.agent.status === 'waiting' ? `waiting for ${m.agent.waitingFor || 'an answer'}` : m.agent.status === 'idle' ? 'idle, ready for a prompt' : 'running'
     return `${who}, ${st}`
   }

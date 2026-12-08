@@ -7,6 +7,7 @@ import { profileForHome, resumeLaunch } from '../lib/launch'
 import { shellQuote } from '@shared/lines'
 import { ago, baseName, clock, tildify, tokens } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
+import { agentShort } from '@shared/agents'
 
 /** Minimal, safe rendering of message text: code fences, inline code and bold. */
 function RichText({ text }: { text: string }) {
@@ -55,6 +56,13 @@ function Transcript({ entries }: { entries: TranscriptEntry[] }) {
             <div key={i} className="tx-assistant">
               <RichText text={e.text} />
             </div>
+          )
+        if (e.role === 'summary')
+          return (
+            <details key={i} className="tx-summary">
+              <summary>{t('vault.compacted')}</summary>
+              <RichText text={e.text} />
+            </details>
           )
         if (e.role === 'tool')
           return (
@@ -297,7 +305,7 @@ export function VaultView() {
                 </div>
                 {v.lastPrompt && v.lastPrompt !== v.title && <div className="vi-prompt">{v.lastPrompt}</div>}
                 <div className="vi-meta">
-                  <span style={{ color: p?.color }}>{p?.name || (v.kind === 'codex' ? 'Codex' : t('vault.unknownAccount'))}</span>
+                  <span style={{ color: p?.color }}>{p?.name || (v.kind === 'claude' ? t('vault.unknownAccount') : agentShort(v.kind))}</span>
                   <span>{baseName(v.cwd, home)}</span>
                   <span>{ago(v.updatedAt)}</span>
                   <span>{v.prompts}↩</span>

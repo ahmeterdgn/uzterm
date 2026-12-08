@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import type { AgentKind, AgentSpend } from '../shared/types'
 import { replyCost, type ClaudeUsage } from '../shared/pricing'
 import { findTranscript } from './handoff'
+import { opencodeSpend } from '../shared/opencode'
 
 interface Reply {
   model?: string
@@ -158,7 +159,10 @@ async function codexSpend(home: string, sessionId: string): Promise<AgentSpend |
 export async function spendOf(kind: AgentKind, home: string, sessionId: string): Promise<AgentSpend | null> {
   if (!/^[\w-]+$/.test(sessionId)) return null
   try {
-    return kind === 'claude' ? await claudeSpend(home, sessionId) : await codexSpend(home, sessionId)
+    if (kind === 'opencode') return opencodeSpend(home, sessionId)
+    if (kind === 'claude') return await claudeSpend(home, sessionId)
+    if (kind === 'codex') return await codexSpend(home, sessionId)
+    return null
   } catch {
     return null
   }

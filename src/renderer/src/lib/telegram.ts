@@ -9,6 +9,7 @@ import { terms } from './terms'
 import { t } from './i18n'
 import { baseName, money, tokens } from './format'
 import { paneStatus, resetText, windowLabel } from '../components/bits'
+import { agentShort } from '@shared/agents'
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -203,7 +204,7 @@ export function telegramAgentEvent(paneId: string, meta: SessionMeta, kind: 'don
   const title = paneTitle(paneId)
   const permission = meta.agent?.waitingFor === 'permission prompt'
   const head = kind === 'done' ? `🟢 ${t('notify.done', { name: title })}` : `🔴 ${t(permission ? 'notify.permission' : 'notify.question', { name: title })}`
-  const where = t('notify.doneBody', { project: baseName(meta.agent?.cwd || meta.cwd, s.home), account: profile?.name || (meta.agent?.kind === 'codex' ? 'Codex' : 'Claude') })
+  const where = t('notify.doneBody', { project: baseName(meta.agent?.cwd || meta.cwd, s.home), account: profile?.name || agentShort(meta.agent?.kind, 'Claude') })
   const sp = meta.agent?.sessionId ? s.spend[meta.agent.sessionId] : undefined
   const screen = st.telegramScreen ? screenText(paneId, kind === 'waiting' ? 30 : 18) : ''
   const text = [

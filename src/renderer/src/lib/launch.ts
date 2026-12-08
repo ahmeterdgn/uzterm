@@ -2,13 +2,14 @@
 
 import { shellQuote } from '@shared/lines'
 import type { AccountUsage, AgentInfo, AgentKind, Profile } from '@shared/types'
+import { AGENTS, isAgentKind } from '@shared/agents'
 
 export function defaultHome(kind: AgentKind, home: string): string {
-  return `${home}/${kind === 'claude' ? '.claude' : '.codex'}`
+  return `${home}/${AGENTS[kind].homeDir}`
 }
 
 export function profileHome(p: Profile, home: string): string {
-  return p.home || (p.kind === 'claude' || p.kind === 'codex' ? defaultHome(p.kind, home) : '')
+  return p.home || (isAgentKind(p.kind) ? defaultHome(p.kind, home) : '')
 }
 
 /** The account that owns a config dir. */
@@ -26,24 +27,25 @@ export interface LaunchSpec {
 /** Env needed for a profile's command to talk to the right account. */
 function envFor(p: Profile | undefined, kind: AgentKind, agentHome: string | undefined, home: string): Record<string, string> | undefined {
   if (p) return p.env
-  if (!agentHome || agentHome === defaultHome(kind, home)) return undefined
-  return { [kind === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME']: agentHome }
+  const v = AGENTS[kind].homeVar
+  if (!v || !agentHome || agentHome === defaultHome(kind, home)) return undefined
+  return { [v]: agentHome }
 }
 
 export function newAgentLaunch(p: Profile, mode: 'new' | 'continue', prompt?: string): LaunchSpec {
   if (p.kind === 'shell') return { profileId: p.id }
   let cmd = p.command
-  if (p.kind === 'claude' && mode === 'continue') cmd += ' --continue'
-  if (p.kind === 'codex' && mode === 'continue') cmd += ' resume --last'
-  if (prompt?.trim()) cmd += ' ' + shellQuote(prompt.trim())
+  const def = isAgentKind(p.kind) ? AGENTS[p.kind] : undefined
+  if (def && mode === 'continue') cmd += def.continueArgs
+  if (prompt?.trim()) cmd += def ? def.promptArgs(shellQuote(prompt.trim())) : ' ' + shellQuote(prompt.trim())
   return { launch: cmd, env: p.env, profileId: p.id }
 }
 
 export function resumeLaunch(profiles: Profile[], kind: AgentKind, sessionId: string, agentHome: string | undefined, home: string, fork = false, prompt?: string): LaunchSpec {
   const p = profileForHome(profiles, kind, agentHome, home)
   const base = p?.command || kind
-  let launch = kind === 'claude' ? `${base} --resume ${sessionId}${fork ? ' --fork-session' : ''}` : `${base} resume ${sessionId}`
-  if (prompt?.trim()) launch += ' ' + shellQuote(prompt.trim())
+  let launch = AGENTS[kind].resume(base, sessionId, fork)
+  if (prompt?.trim()) launch += AGENTS[kind].promptArgs(shellQuote(prompt.trim()))
   return { launch, env: envFor(p, kind, agentHome, home), profileId: p?.id }
 }
 
@@ -64,7 +66,7 @@ export function bestProfile(profiles: Profile[], usage: AccountUsage[]): Profile
   let best: Profile | undefined
   let bestLoad = Infinity
   for (const p of profiles) {
-    if (p.hidden || (p.kind !== 'claude' && p.kind !== 'codex')) continue
+    if (p.hidden || !isAgentKind(p.kind)) continue
     const l = load(usage.find((u) => u.profileId === p.id))
     if (l < bestLoad) {
       best = p

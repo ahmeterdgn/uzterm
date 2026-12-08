@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UzTerm: oturumlarını asla kaybetmeyen terminal</title>
+<meta name="description" content="Claude Code, Codex, Gemini CLI ve OpenCode için açık kaynak terminal. Ajanlarını tüm hesaplarında yan yana çalıştır, her limit gözünün önünde. Kapat, çöksün, yeniden başlat: hepsi geri gelir.">
+<meta name="theme-color" content="#05070d">
+<link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/img/icon-64.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="../assets/img/icon-180.png">
+<link rel="alternate" hreflang="en" href="../index.html">
+<link rel="alternate" hreflang="tr" href="index.html">
+<meta property="og:title" content="UzTerm: oturumlarını asla kaybetmeyen terminal">
+<meta property="og:description" content="Claude Code, Codex, Gemini CLI ve OpenCode, tüm hesaplarında yan yana; her limit gözünün önünde.">
+<meta property="og:image" content="../assets/img/app-window-tr.jpg">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+  <symbol id="i-github" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  <symbol id="i-apple" viewBox="0 0 24 24"><path d="M16.4 12.6c0-2.5 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-1.9-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.8-1.1-2.8-4.3zM14 5.2c.7-.8 1.2-2 1-3.2-1 0-2.3.7-3 1.5-.7.7-1.2 1.9-1.1 3.1 1.2.1 2.3-.6 3.1-1.4z"/></symbol>
+  <symbol id="i-windows" viewBox="0 0 24 24"><path d="M3 5.6l7.4-1v7.1H3zM11.4 4.4L21 3v8.7h-9.6zM3 12.6h7.4v7.1L3 18.6zM11.4 12.6H21V21l-9.6-1.3z"/></symbol>
+  <symbol id="i-linux" viewBox="0 0 24 24"><path d="M12 2.8c-2.3 0-3.6 1.9-3.6 4.3 0 1.4-.4 2.4-1.3 3.6C5.9 12.3 5 14.2 5 16.1 5 19 7.9 21.2 12 21.2s7-2.2 7-5.1c0-1.9-.9-3.8-2.1-5.4-.9-1.2-1.3-2.2-1.3-3.6 0-2.4-1.3-4.3-3.6-4.3z"/><path d="M10.6 7.2h.01M13.4 7.2h.01M10.8 9.4l1.2.9 1.2-.9M9 14.5c0 2 1.3 3.5 3 3.5s3-1.5 3-3.5"/></symbol>
+  <symbol id="i-restore" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.8-6.5M3 4v5h5M12 8v4l3 2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="i-switch" viewBox="0 0 24 24"><path d="M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM7 9l3 3-3 3M13 15h4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM15 8.6c-.6-.9-1.7-1.5-3-1.5-1.8 0-3 1-3 2.3 0 3.1 6 1.7 6 4.9 0 1.3-1.3 2.3-3 2.3-1.4 0-2.6-.6-3.2-1.6M12 5.5v13"/></symbol>
+  <symbol id="i-vault" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-layout" viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 3v18M12 12h9"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M12 14l4-4M3.3 19a10 10 0 1 1 17.4 0"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/></symbol>
+</svg>
+<a class="skip" href="#main">İçeriğe geç</a>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="UzTerm ana sayfa"><img src="../assets/img/icon-64.png" alt="" width="30" height="30"><b>UzTerm</b></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menü"><svg class="icon"><use href="#i-menu"/></svg></button>
+    <nav class="nav" id="nav" aria-label="Ana menü">
+      <a href="#features">Özellikler</a>
+      <a href="#how">Nasıl çalışır?</a>
+      <a href="#privacy">Gizlilik</a>
+      <a href="docs/index.html">Belgeler</a>
+      <a href="#download">İndir</a>
+      <a class="gh" href="https://github.com/ahmeterdgn/uzterm"><svg class="icon fill" width="18" height="18"><use href="#i-github"/></svg>GitHub</a>
+      <a class="lang" href="../index.html" hreflang="en" lang="en" data-lang-switch><svg class="icon" width="15" height="15"><use href="#i-globe"/></svg>English</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <div class="wrap">
+    <img class="logo-tile" src="../assets/img/logo.svg" alt="UzTerm logosu" width="76" height="76">
+    <p class="eyebrow">Uzmoon · açık kaynak · MIT</p>
+    <h1>Oturumlarını <span class="grad">asla kaybetmeyen</span> terminal.</h1>
+    <p class="lead">Claude Code, Codex, Gemini CLI ve OpenCode ajanlarını tüm hesaplarında yan yana çalıştır, her limit gözünün önünde. Kapat, çöksün, yeniden başlat: hepsi geri gelir.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" data-dl-primary
+         href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-arm64.dmg"
+         data-href-win="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-Setup-x64.exe" data-label-win="Windows için indir (önizleme)"
+         data-href-linux="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-x86_64.AppImage" data-label-linux="Linux için indir (önizleme)">
+        <span class="label">Apple Silicon için indir</span><span class="arrow" aria-hidden="true"><svg class="icon"><use href="#i-download"/></svg></span>
+      </a>
+      <a class="btn btn-ghost" href="#download">Tüm indirmeler</a>
+    </div>
+    <p class="hero-alt">
+      <span data-dl-alt><a href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-x64.dmg">Intel Mac</a><span class="sep">·</span></span>macOS 13+<span class="sep">·</span>Windows ve Linux önizleme<span class="sep">·</span><a href="https://github.com/ahmeterdgn/uzterm">Kaynak kodu GitHub'da</a>
+    </p>
+  </div>
+  <figure class="hero-shot">
+    <img src="../assets/img/app-window-tr.jpg" width="1600" height="1000" alt="UzTerm penceresi: projeye göre gruplanmış oturumlar ve dört hesabın limitleriyle kenar çubuğu; dört panele bölünmüş bir sekmede Kişisel hesapta fiyat seçeneği ekleyen Claude Code, telemetri yazımlarını toplayan Codex, bir komutu çalıştırmak için izin bekleyen Gemini CLI ve test yazan OpenCode.">
+  </figure>
+</section>
+
+<section class="section" id="why">
+  <div class="wrap story">
+    <div>
+      <p class="kicker">Neden UzTerm?</p>
+      <h2 class="title">Kabukların pencereye ait değil.</h2>
+    </div>
+    <div>
+      <p class="prompt"><b>~</b> $ uzterm --neden</p>
+      <p>Üç ajan çalışıyor, dördüncü panelde geliştirme sunucusu açık; iki Claude hesabın var çünkü biri çarşambaya limite dayanıyor. Sonra terminal penceresi kapanıyor ya da Mac güncelleme için yeniden başlıyor ve her şey gidiyor: çıktılar, paneller, hangi sohbetin nerede çalıştığı.</p>
+      <p>UzTerm'de <strong>kabukları küçük bir arka plan servisi tutar</strong>, pencere yalnızca gösterir. Kapatıp yeniden aç, her sekme bıraktığın yerde. Bilgisayar yeniden başladıktan sonra her panel çıktısıyla geri gelir, ajanlar sohbetlerine kaldıkları yerden devam eder.</p>
+      <p>Bilgisayardan kalktığında da sana ulaşırlar: bir ajan işini bitirince ya da bir şey sorunca UzTerm <strong>telefonuna</strong> haber verir, cevabı oradan verirsin.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section tight" id="features">
+  <div class="wrap">
+    <div class="center">
+      <p class="kicker">Özellikler</p>
+      <h2 class="title">Tek bir istem için değil, ajanlarla geçen bir gün için.</h2>
+      <p class="sub">Aşağıdakilerin hepsi bugün uygulamada var: macOS'ta, Linux ve Windows sürümleri önizlemede.</p>
+    </div>
+    <div class="features">
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-restore"/></svg></span>
+        <h3>Pencereden uzun yaşayan oturumlar</h3>
+        <p>Pencereyi kapat, uygulamadan çık, çöksün, güncelle ya da yeniden başlat: sekmeler, bölünmüş paneller, çıktılar ve çalışma klasörleri geri gelir. Çalışan ajanlar sohbet kimlikleriyle devam ettirilir (<code>claude --resume …</code>, <code>codex resume …</code>).</p>
+      </article>
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-users"/></svg></span>
+        <h3>Tüm hesapların yan yana</h3>
+        <p>Kişisel, İş ve Müşteri Claude Code hesapları aynı pencerede yan yana; Codex (ChatGPT) hesapları da. Her birinin 5 saatlik ve haftalık limiti canlı, sıfırlanma zamanlarıyla.</p>
+      </article>
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-switch"/></svg></span>
+        <h3>Konuşmayı taşı ya da çatalla</h3>
+        <p>Paneldeki hesap adına tek tık: konuşma tüm geçmişiyle, aynı panelde başka bir hesapta devam eder. Asıl konuşma sürerken başka bir yol denemek için çatalla. <strong>Otomatik geçiş</strong> taşımayı senin yerine yapabilir.</p>
+        <div class="keys"><kbd>⇧⌘S</kbd><span class="sr-only">hesap değiştirmek için,</span><kbd>⇧⌘K</kbd><span class="sr-only">çatallamak için</span></div>
+      </article>
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-term"/></svg></span>
+        <h3>Ajanlar terminali kullanabilir</h3>
+        <p>Claude Code, Codex, Gemini CLI ve OpenCode, MCP üzerinden UzTerm'in kendi araçlarını alır: panelleri listeler, başka bir panelin ekranını okur, ona yazar, yanına panel açar, hazır olmasını bekler ve açtığını kapatır.</p>
+      </article>
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-send"/></svg></span>
+        <h3>Ajanlarına telefondan cevap ver</h3>
+        <p>Bir Telegram botu eşleştir. Sen yokken bir ajan işini bitirince ya da soru sormak için durunca ekranıyla birlikte <strong>1 / 2 / 3 / Esc</strong> butonlu bir mesaj gelir; yanıt yazarsan o panele girilir.</p>
+      </article>
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-coin"/></svg></span>
+        <h3>Her konuşmanın maliyeti</h3>
+        <p>Her ajan paneli konuşmasının şimdiye kadar API fiyatlarıyla ne tuttuğunu gösterir. Üzerine gelince girdi, çıktı ve önbellek token'ları, alt ajanlar, model ve bağlamın doluluğu.</p>
+      </article>
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-vault"/></svg></span>
+        <h3>Oturum kasası</h3>
+        <p>Tüm hesapların tüm sohbetleri tek, aranabilir bir listede. Oku, sonra <strong>Devam et</strong>, <strong>Bölünmüş panelde devam et</strong>, <strong>Kopyasını başlat</strong> ya da Markdown olarak dışa aktar.</p>
+        <div class="keys"><kbd>⇧⌘O</kbd></div>
+      </article>
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-bell"/></svg></span>
+        <h3>Ajan seni beklerken haberin olur</h3>
+        <p>Her panel içindeki hesabı ve ajanı, çalışıyor mu yoksa seni mi bekliyor bilir. Ajan işini bitirince ve izin ya da cevap istemek için durunca bildirim gelir (noktası kırmızı olur).</p>
+      </article>
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-layout"/></svg></span>
+        <h3>Bölmeler ve yerleşimler</h3>
+        <p>Sağa ya da aşağı böl, ya da 2, 3, 4, 6 panelli bir yerleşim seç. Paneli başlığından sürükleyip taşı ya da yer değiştir; başlığa çift tıkla, sekmenin tamamını kaplasın.</p>
+        <div class="keys"><kbd>⌘D</kbd><kbd>⇧⌘D</kbd><kbd>⌥⌘2</kbd><kbd>⌥⌘3</kbd><kbd>⌥⌘4</kbd><kbd>⌥⌘6</kbd></div>
+      </article>
+    </div>
+
+    <div class="more">
+      <h3>Ayrıca</h3>
+      <p><b>Arkasında gökyüzü olan temalar.</b> 20 tema; 8'i kendi sahnesiyle Uzmoon uzay teması. Ya da kendi arka plan resmin.</p>
+      <p><b>Kenar çubuğunda klasörler.</b> Oturumları sürükleyip grupla; klasörün oynat butonu tüm grubu tek sekmede geri getirir.</p>
+      <p><b>Claude için görseller.</b> Görsel ya da dosyaları terminale bırak veya ekran görüntüsü yapıştır: ajanlar ek olarak alır.</p>
+      <p><b>Yollara ve linklere tıkla.</b> Çıktıdaki dosya yoluna <kbd>⌘</kbd>+tıkla, açılsın; programlar yalnızca Finder'da gösterilir, asla çalıştırılmaz.</p>
+      <p><b>Terminalde arama.</b> Canlı eşleşme sayısı, büyük/küçük harf, tam kelime ve regex.</p>
+      <p><b>Kendini günceller.</b> Yeni sürümler arka planda iner; yeniden başlatma sırasında oturumların çalışmaya devam eder.</p>
+      <p><b>İstediğin gibi yaz.</b> Yazı tipi, kalınlık, satır yüksekliği, harf aralığı, imleç, kenar boşluğu. WebGL ile çizim.</p>
+      <p><b>Altı sade grupta ayarlar.</b> Genel, Görünüm, Terminal, Ajanlar, Bildirimler, Sistem.</p>
+      <p><b>Türkçe ve İngilizce.</b> Sisteminin diline uyar ya da elle seçersin.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="tour" aria-label="Yakından bakış">
+  <div class="wrap">
+
+    <div class="spot">
+      <div class="spot-text">
+        <p class="kicker">Hesaplar ve limitler</p>
+        <h2 class="title">Başlamadan önce limiti boş olan hesabı seç.</h2>
+        <ul>
+          <li><b>Hesap ekle</b> ayar klasörünü oluşturur, giriş yapman için bir sekme açar, istersen <code>~/.zshrc</code>'ye <code>claude-is</code> gibi bir komut ekler.</li>
+          <li>5 saatlik ve haftalık limitler canlı: kenar çubuğunda, durum çubuğunda ve Kullanım sayfasında; sıfırlanma zamanları ve bu Mac'te harcanan token'larla.</li>
+          <li>Limitin dolmasını beklemen gerekmez: <kbd>⇧⌘S</kbd> konuşmayı geçmişiyle birlikte, aynı panelde başka bir hesaba taşır.</li>
+          <li><b>Otomatik geçiş</b> açıksa, belirlediğin doluluğu geçmiş bir hesapta duran Claude Code konuşması en çok yeri kalan hesaba kendiliğinden geçer; limit işi yarıda kestiyse devam etmesi söylenir.</li>
+        </ul>
+      </div>
+      <figure class="shot-wrap">
+        <img class="shot" src="../assets/img/usage-tr.jpg" width="1600" height="1000" loading="lazy" alt="Kullanım ve limitler sayfası: Kişisel, İş, Müşteri ve Codex hesapları için kartlar; her birinde 5 saatlik oturum ve haftalık limit halkaları ile sıfırlanma zamanları.">
+        <figcaption>Tüm hesapların kullanımı ve limitleri</figcaption>
+      </figure>
+    </div>
+
+    <div class="spot flip">
+      <div class="spot-text">
+        <p class="kicker">Ajanlar terminali kullanabilir</p>
+        <h2 class="title">İhtiyacı olan paneli ajan kendisi açsın.</h2>
+        <p class="sub">Bir panelde çalışan Claude Code, Codex, Gemini CLI ve OpenCode, UzTerm'in kendi araçlarını alır. Şunları yapabilir:</p>
+        <ul>
+          <li>panelleri listeler ve başka bir panelin ekranını okur,</li>
+          <li>o panele yazar,</li>
+          <li>geliştirme sunucusu ya da ikinci bir ajan için yanına panel açar,</li>
+          <li>hazır olmasını bekler ve açtığını kapatır.</li>
+        </ul>
+        <p class="sub" style="font-size:1rem">UzTerm kendini her hesaba MCP sunucusu olarak ekler. <strong>Ayarlar → Ajanlar</strong>'dan kapatabilirsin.</p>
+      </div>
+      <div class="term" role="img" aria-label="Ajan panellerine yazılmış iki örnek istem: geliştirme sunucusunu yanında başlat, çıkan hataları düzelt; 3. paneldeki Codex'e bu değişikliği incelet, cevabını bekle.">
+        <div class="term-bar"><i></i><i></i><i></i><span>orbit-web</span></div>
+        <div class="term-split">
+          <div>
+            <div class="pane-head"><span class="dot"></span>Kişisel · claude</div>
+            <div class="term-body"><span class="c">&gt;</span> geliştirme sunucusunu yanında başlat, çıkan hataları düzelt</div>
+          </div>
+          <div>
+            <div class="pane-head"><span class="dot l"></span>İş · claude</div>
+            <div class="term-body"><span class="c">&gt;</span> 3. paneldeki Codex'e bu değişikliği incelet, cevabını bekle</div>
+          </div>
+        </div>
+        <div class="term-body" style="border-top:1px solid var(--line);font-size:12.5px">
+          <span class="c"># her hesaba senin için kaydedilir</span><br>
+          <span class="p">$</span> claude mcp add -s user uzterm<br>
+          <span class="c"># her Codex klasöründe, config.toml:</span><br>
+          <span class="a">[mcp_servers.uzterm]</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="spot" id="telegram">
+      <div class="spot-text">
+        <p class="kicker">Telegram</p>
+        <h2 class="title">Bilgisayardan kalk. Telefondan cevap ver.</h2>
+        <p class="sub">@BotFather ile bir dakikada bot oluştur, <strong>Ayarlar → Bildirimler</strong>'deki kodla eşleştir. Yalnızca eşleşen sohbet dinlenir.</p>
+        <div class="cmds">
+          <div><code>/liste</code><span>açık oturumlar ve ne yaptıkları</span></div>
+          <div><code>/ekran 2</code><span>2. panelin ekranı</span></div>
+          <div><code>/yaz 2 testleri de çalıştır</code><span>2. panele yaz</span></div>
+          <div><code>/dur 2</code><span>2. paneldeki ajanı durdur (Esc)</span></div>
+          <div><code>/limit</code><span>hesapların limitleri</span></div>
+        </div>
+        <p style="margin-top:22px"><a href="docs/index.html#telegram">Telegram'ı adım adım kur →</a></p>
+      </div>
+      <div class="phone" role="img" aria-label="Telegram sohbeti örneği: bot, cold-cache-fix panelindeki ajanın beklediğini bildirir, ekranının son satırlarını gösterir ve 1, 2, 3 ve Esc butonları sunar; yazılan yanıt o panele girilir.">
+        <div class="phone-screen">
+          <div class="chat-head"><img src="../assets/img/icon-64.png" alt="" width="30" height="30"><div>UzTerm botun<small>bot</small></div></div>
+          <div class="chat">
+            <div class="msg bot">
+              <div class="t">cold-cache-fix seni bekliyor</div>
+              <div class="meta">moon-api · İş</div>
+              <pre>● Fixed, with a regression test.
+  Want me to open a pull request?</pre>
+            </div>
+            <div class="chat-btns" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>Esc</span></div>
+            <div class="msg me">evet, testleri de çalıştır</div>
+            <div class="msg me"><code>/limit</code></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="spot flip">
+      <div class="spot-text">
+        <p class="kicker">Oturum kasası</p>
+        <h2 class="title">Tüm hesapların tüm sohbetleri. Hiçbiri kaybolmaz.</h2>
+        <ul>
+          <li>Tek, aranabilir bir liste: başlıklar, istemler ve klasörler.</li>
+          <li>Sohbeti oku, sonra <b>Devam et</b>, <b>Bölünmüş panelde devam et</b>, <b>Kopyasını başlat</b> ya da Markdown olarak dışa aktar.</li>
+          <li>UzTerm, her ajanın zaten tuttuğu kayıtları yalnızca okur.</li>
+        </ul>
+      </div>
+      <figure class="shot-wrap">
+        <img class="shot" src="../assets/img/vault-tr.jpg" width="1600" height="1000" loading="lazy" alt="Oturum kasası: hesaba göre süzülebilen aranabilir sohbet listesi ve Devam et, Bölünmüş panelde devam et ve Kopyasını başlat butonlarıyla açık bir sohbet.">
+        <figcaption>Oturum kasası: ara, oku, devam et</figcaption>
+      </figure>
+    </div>
+
+    <div class="spot">
+      <div class="spot-text">
+        <p class="kicker">Temalar</p>
+        <h2 class="title">Kabuğunun arkasında bir gökyüzü.</h2>
+        <ul>
+          <li><b>20 tema</b>: her biri kendi sahnesiyle 8 Uzmoon uzay teması (ay, kutup ışıkları, bulutsu, yörünge, kuyruklu yıldız…), sakin özgün temalar ve Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox gibi klasikler.</li>
+          <li>Sistemin açık/koyu moduna uyar; istersen kendi arka plan resmini koy, gücünü, bulanıklığını ve saydamlığını ayarla.</li>
+          <li>Kurulu yazı tiplerinden seç; kalınlık, satır yüksekliği, harf aralığı, imleç ve kenar boşluğunu ayarla; etkin olmayan panelleri soluklaştır.</li>
+        </ul>
+      </div>
+      <figure class="shot-wrap">
+        <img class="shot" src="../assets/img/settings-tr.jpg" width="1600" height="1000" loading="lazy" alt="Görünüm ayarları: üç grupta (Uzmoon, UzTerm, Klasikler) tema kartları ve seçili temanın canlı önizlemesi.">
+        <figcaption>Görünüm: 20 tema, sahneler, kendi arka planın, canlı önizleme</figcaption>
+      </figure>
+    </div>
+
+  </div>
+</section>
+
+<section class="section" id="how">
+  <div class="wrap">
+    <div class="center">
+      <p class="kicker">Nasıl çalışır?</p>
+      <h2 class="title">Pencere yalnızca bir görüntü.</h2>
+      <p class="sub">Kabuklar küçük bir arka plan sürecinde yaşar; pencereyi kapatmak ya da çökmesi onlara dokunmaz.</p>
+    </div>
+    <div class="flow">
+      <div class="node">
+        <span class="tag">pencere</span>
+        <h3>Electron + xterm.js</h3>
+        <p>Terminalleri WebGL ile çizer. Kapat, çık ya da çöksün.</p>
+      </div>
+      <div class="link" aria-hidden="true">Unix soketi<span class="line"></span>Windows'ta adlandırılmış kanal</div>
+      <div class="node core">
+        <span class="tag">arka plan</span>
+        <h3><code>uzterm-daemon</code></h3>
+        <p>Tüm pty'leri tutar (node-pty). Sonraki pencere ona bağlanır ve her ekranı tam bıraktığın gibi geri alır.</p>
+      </div>
+      <div class="link" aria-hidden="true">çıktılar<span class="line"></span>diske yazılır</div>
+      <div class="node">
+        <span class="tag">disk</span>
+        <h3><code>~/.uzterm</code></h3>
+        <p>UzTerm'in sakladığı her şey. Yeniden başlatmadan sonra oturumlar çıktılarıyla geri gelir.</p>
+      </div>
+    </div>
+    <ol class="steps">
+      <li><b>Yeniden başlatmaya dayanıklı.</b> Çalışan ajanlar sahip oldukları sohbet kimliğiyle <code>--resume</code> ile yeniden başlatılır.</li>
+      <li><b>Kabuğuna bir şey eklenmez.</b> Ajanlar süreç adından tanınır; sohbet kimliği ve çalışıyor/bekliyor durumu Claude Code'un kendi oturum kaydından okunur.</li>
+      <li><b>Çıkmak durdurmak değil.</b> <kbd>⌘Q</kbd> ile çıkınca oturumların arka planda çalışmaya devam eder. Hepsini durdurmak için <strong>Ayarlar → Sistem → Tüm oturumları durdur ve çık</strong>.</li>
+      <li><b>Araçlar yerelde kalır.</b> Ajan araçları, UzTerm'in kendi programının çalıştırdığı küçük bir MCP sunucusudur. Hangi panelde çalıştığını üst süreçlerinden bulur, uygulamayla yalnızca senin açabildiğin bir soket üzerinden konuşur. UzTerm dışında başlatılırsa hiç araç sunmaz.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="section tight" id="privacy">
+  <div class="wrap">
+    <p class="kicker">Gizlilik</p>
+    <p class="big-claim">Hesap yok, telemetri yok, <span class="grad">analitik yok.</span></p>
+    <p class="sub">UzTerm kendi başına iki tür istek yapar, Telegram'ı açarsan bir üçüncüsü.</p>
+    <div class="privacy">
+      <div class="card">
+        <h3><svg class="icon"><use href="#i-refresh"/></svg>Güncelleme denetimi</h3>
+        <p>Birkaç saatte bir GitHub'a en son UzTerm sürümünü sorar; senin ya da bilgisayarın hakkında hiçbir şey göndermez.</p>
+      </div>
+      <div class="card">
+        <h3><svg class="icon"><use href="#i-gauge"/></svg>Limit sorgusu</h3>
+        <p>Doğrudan Mac'inden Anthropic'e, o hesabın kendi girişiyle gider. Giriş bilgisi macOS anahtar zincirinden okunur, hiçbir yerde saklanmaz, başka yere gönderilmez. Codex limitleri yerel dosyalardan okunur.</p>
+      </div>
+      <div class="card">
+        <h3><svg class="icon"><use href="#i-lock"/></svg>Ajan araçları</h3>
+        <p>Bilgisayarından hiç çıkmaz: ajanlar UzTerm'le yalnızca senin kullanıcının açabildiği yerel bir soket üzerinden konuşur.</p>
+      </div>
+      <div class="card">
+        <h3><svg class="icon"><use href="#i-send"/></svg>İstersen Telegram</h3>
+        <p>Sen açana kadar kapalıdır. Açınca yalnızca botunun token'ıyla Telegram'ın API'sine ve yalnızca eşleştirdiğin sohbete konuşur.</p>
+      </div>
+    </div>
+    <p style="margin-top:22px"><a href="docs/index.html#privacy">Gizlilik notlarının tamamı →</a></p>
+  </div>
+</section>
+
+<section class="section" id="download">
+  <div class="wrap">
+    <div class="center">
+      <p class="kicker">İndir</p>
+      <h2 class="title">Ücretsiz ve açık kaynak.</h2>
+      <p class="sub">En son sürüm, doğrudan GitHub'dan.</p>
+    </div>
+    <div class="dl-grid">
+      <div class="card dl primary">
+        <div class="os"><svg class="icon fill"><use href="#i-apple"/></svg><h3>macOS</h3><span class="badge ok">13+</span></div>
+        <p>Henüz Apple tarafından onaylanmadığı için ilk açılışta <a href="docs/index.html#install-macos">bir adım daha</a> gerekir. Sonrasında kendini günceller.</p>
+        <div class="links">
+          <a class="dl-link" href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-arm64.dmg"><span>Apple Silicon (M1–M5)<small>UzTerm-arm64.dmg</small></span><svg class="icon"><use href="#i-download"/></svg></a>
+          <a class="dl-link" href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-x64.dmg"><span>Intel<small>UzTerm-x64.dmg</small></span><svg class="icon"><use href="#i-download"/></svg></a>
+        </div>
+      </div>
+      <div class="card dl">
+        <div class="os"><svg class="icon fill"><use href="#i-windows"/></svg><h3>Windows</h3><span class="badge">önizleme</span></div>
+        <p>İmzalı olmadığı için SmartScreen uyarabilir: <strong>Ek bilgi → Yine de çalıştır</strong>. Varsayılan kabuk PowerShell.</p>
+        <div class="links">
+          <a class="dl-link" href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-Setup-x64.exe"><span>Kurulum dosyası (x64)<small>UzTerm-Setup-x64.exe</small></span><svg class="icon"><use href="#i-download"/></svg></a>
+        </div>
+      </div>
+      <div class="card dl">
+        <div class="os"><svg class="icon"><use href="#i-linux"/></svg><h3>Linux</h3><span class="badge">önizleme</span></div>
+        <p>AppImage (<code>chmod +x</code> yapıp çalıştır) ya da <code>apt</code> için deb.</p>
+        <div class="links">
+          <a class="dl-link" href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-x86_64.AppImage"><span>AppImage<small>UzTerm-x86_64.AppImage</small></span><svg class="icon"><use href="#i-download"/></svg></a>
+          <a class="dl-link" href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-amd64.deb"><span>Debian / Ubuntu<small>UzTerm-amd64.deb</small></span><svg class="icon"><use href="#i-download"/></svg></a>
+        </div>
+      </div>
+    </div>
+    <p class="dl-note">Linux ve Windows'ta kısayollar Ctrl+Shift'e geçer, güncellemeler kurulmaz, haber verilir.<br>Ajan çalıştırmak için <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>, <a href="https://github.com/openai/codex">Codex CLI</a>, <a href="https://github.com/google-gemini/gemini-cli">Gemini CLI</a> ya da <a href="https://opencode.ai">OpenCode</a>'dan en az biri kurulu olmalı. Onlar olmadan da UzTerm, oturumlarını kaybetmeyen normal bir terminaldir.</p>
+  </div>
+</section>
+
+<section class="section tight" style="padding-top:0">
+  <div class="wrap">
+    <div class="band">
+      <h2 class="title" style="margin-inline:auto">Yeni misin? Belgelerle başla.</h2>
+      <p class="sub" style="margin-inline:auto">Kurulum, ilk adımlar, hesaplar, Telegram, ajan araçları ve tüm kısayollar tek sayfada.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="docs/index.html"><span class="label">Belgeleri oku</span><span class="arrow" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></span></a>
+        <a class="btn btn-ghost" href="https://github.com/ahmeterdgn/uzterm"><svg class="icon fill" width="18" height="18"><use href="#i-github"/></svg>GitHub'da yıldızla</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-grid">
+    <div>
+      <a class="brand" href="index.html"><img src="../assets/img/icon-64.png" alt="" width="30" height="30"><b>UzTerm</b></a>
+      <p class="legal"><a href="https://github.com/ahmeterdgn/uzterm/blob/main/LICENSE">MIT</a> © <a href="https://uzmoon.com">Uzmoon</a>. UzTerm bağımsız bir projedir; Anthropic, OpenAI, Google ya da OpenCode projesiyle bağlantısı yoktur. Claude, Claude Code, ChatGPT, Codex, Gemini ve OpenCode sahiplerinin ticari markalarıdır.</p>
+    </div>
+    <div>
+      <h4>Ürün</h4>
+      <ul>
+        <li><a href="#features">Özellikler</a></li>
+        <li><a href="#download">İndir</a></li>
+        <li><a href="https://github.com/ahmeterdgn/uzterm/releases">Sürümler</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Belgeler</h4>
+      <ul>
+        <li><a href="docs/index.html#install">Kurulum</a></li>
+        <li><a href="docs/index.html#shortcuts">Klavye kısayolları</a></li>
+        <li><a href="docs/index.html#faq">SSS</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Proje</h4>
+      <ul>
+        <li><a href="https://github.com/ahmeterdgn/uzterm">GitHub</a></li>
+        <li><a href="https://uzmoon.com">uzmoon.com</a></li>
+        <li><a href="../index.html" hreflang="en" lang="en" data-lang-switch>English</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

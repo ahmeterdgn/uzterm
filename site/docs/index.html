@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs · UzTerm</title>
+<meta name="description" content="How to install and use UzTerm: accounts and limits, sessions and the vault, Telegram, agent tools, keyboard shortcuts, settings, privacy and building from source.">
+<meta name="theme-color" content="#05070d">
+<link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/img/icon-64.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="../assets/img/icon-180.png">
+<link rel="alternate" hreflang="en" href="index.html">
+<link rel="alternate" hreflang="tr" href="../tr/docs/index.html">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script src="../assets/js/site.js" defer></script>
+</head>
+<body class="docs-page">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+  <symbol id="i-github" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  <symbol id="i-apple" viewBox="0 0 24 24"><path d="M16.4 12.6c0-2.5 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-1.9-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.8-1.1-2.8-4.3zM14 5.2c.7-.8 1.2-2 1-3.2-1 0-2.3.7-3 1.5-.7.7-1.2 1.9-1.1 3.1 1.2.1 2.3-.6 3.1-1.4z"/></symbol>
+  <symbol id="i-windows" viewBox="0 0 24 24"><path d="M3 5.6l7.4-1v7.1H3zM11.4 4.4L21 3v8.7h-9.6zM3 12.6h7.4v7.1L3 18.6zM11.4 12.6H21V21l-9.6-1.3z"/></symbol>
+  <symbol id="i-linux" viewBox="0 0 24 24"><path d="M12 2.8c-2.3 0-3.6 1.9-3.6 4.3 0 1.4-.4 2.4-1.3 3.6C5.9 12.3 5 14.2 5 16.1 5 19 7.9 21.2 12 21.2s7-2.2 7-5.1c0-1.9-.9-3.8-2.1-5.4-.9-1.2-1.3-2.2-1.3-3.6 0-2.4-1.3-4.3-3.6-4.3z"/><path d="M10.6 7.2h.01M13.4 7.2h.01M10.8 9.4l1.2.9 1.2-.9M9 14.5c0 2 1.3 3.5 3 3.5s3-1.5 3-3.5"/></symbol>
+  <symbol id="i-restore" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.8-6.5M3 4v5h5M12 8v4l3 2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="i-switch" viewBox="0 0 24 24"><path d="M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM7 9l3 3-3 3M13 15h4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM15 8.6c-.6-.9-1.7-1.5-3-1.5-1.8 0-3 1-3 2.3 0 3.1 6 1.7 6 4.9 0 1.3-1.3 2.3-3 2.3-1.4 0-2.6-.6-3.2-1.6M12 5.5v13"/></symbol>
+  <symbol id="i-vault" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-layout" viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 3v18M12 12h9"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M12 14l4-4M3.3 19a10 10 0 1 1 17.4 0"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="../index.html" aria-label="UzTerm home"><img src="../assets/img/icon-64.png" alt="" width="30" height="30"><b>UzTerm</b><span>docs</span></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><svg class="icon"><use href="#i-menu"/></svg></button>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="index.html" aria-current="page">Docs</a>
+      <a href="../index.html#download">Download</a>
+      <a class="gh" href="https://github.com/ahmeterdgn/uzterm"><svg class="icon fill" width="18" height="18"><use href="#i-github"/></svg>GitHub</a>
+      <a class="lang" href="../tr/docs/index.html" hreflang="tr" lang="tr" data-lang-switch><svg class="icon" width="15" height="15"><use href="#i-globe"/></svg>Türkçe</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs-layout">
+  <aside class="toc" aria-label="On this page">
+    <details open>
+      <summary>On this page</summary>
+      <p class="toc-title">Contents</p>
+      <ol>
+        <li><a href="#install">Install</a>
+          <ol>
+            <li><a href="#install-macos">macOS</a></li>
+            <li><a href="#install-windows">Windows</a></li>
+            <li><a href="#install-linux">Linux</a></li>
+          </ol>
+        </li>
+        <li><a href="#first-steps">First steps</a></li>
+        <li><a href="#accounts">Accounts &amp; limits</a></li>
+        <li><a href="#sessions">Sessions &amp; vault</a></li>
+        <li><a href="#notifications">Notifications &amp; Telegram</a>
+          <ol>
+            <li><a href="#telegram">Pair a Telegram bot</a></li>
+            <li><a href="#telegram-commands">Chat commands</a></li>
+          </ol>
+        </li>
+        <li><a href="#agent-tools">Agent tools</a></li>
+        <li><a href="#shortcuts">Keyboard shortcuts</a></li>
+        <li><a href="#settings">Settings</a></li>
+        <li><a href="#privacy">Privacy</a></li>
+        <li><a href="#build">Build from source</a></li>
+        <li><a href="#faq">Troubleshooting &amp; FAQ</a></li>
+      </ol>
+      <div class="toc-foot">
+        <a href="https://github.com/ahmeterdgn/uzterm/releases/latest">Latest release ↗</a>
+        <a href="https://github.com/ahmeterdgn/uzterm">Source on GitHub ↗</a>
+      </div>
+    </details>
+  </aside>
+
+  <main class="doc" id="main">
+    <div class="doc-hero">
+      <p class="kicker">Documentation</p>
+      <h1>Using UzTerm</h1>
+      <p>Everything from the first download to pairing your phone. One page: use the contents to jump around, or <kbd>⌘F</kbd> it.</p>
+    </div>
+
+    <!-- Install -->
+    <section id="install">
+      <h2><span class="num">01</span>Install<a class="anchor" href="#install" aria-label="Link to this section">#</a></h2>
+
+      <h3 id="install-macos">macOS<a class="anchor" href="#install-macos" aria-label="Link to this section">#</a></h3>
+      <p>UzTerm runs on macOS 13 or later.</p>
+      <ol class="steps-doc">
+        <li>Download the DMG for your Mac: <strong><a href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-arm64.dmg">Apple Silicon (M1–M5)</a></strong> or <strong><a href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-x64.dmg">Intel</a></strong>.</li>
+        <li>Open it and drag <strong>UzTerm</strong> to <strong>Applications</strong>.</li>
+        <li>
+          <p>The app is not notarized by Apple, so the first time you open it macOS stops it. Open <strong>System Settings → Privacy &amp; Security</strong>, scroll down and click <strong>Open Anyway</strong>. Or run this once in a terminal:</p>
+<pre class="code"><code><span class="p">$ </span>xattr -dr com.apple.quarantine /Applications/UzTerm.app</code></pre>
+        </li>
+      </ol>
+      <p>From then on UzTerm updates itself: when a new version is out it downloads in the background, and a <strong>Restart to update</strong> button appears at the bottom of the sidebar. Your sessions keep running through it. You can turn automatic downloads off in <strong>Settings → System</strong>.</p>
+
+      <h3 id="install-windows">Windows <span class="badge">preview</span><a class="anchor" href="#install-windows" aria-label="Link to this section">#</a></h3>
+      <ol class="steps-doc">
+        <li>Run <strong><a href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-Setup-x64.exe">UzTerm-Setup-x64.exe</a></strong>.</li>
+        <li>It is not signed, so SmartScreen may warn: click <strong>More info → Run anyway</strong>.</li>
+      </ol>
+      <p>The default shell is PowerShell.</p>
+
+      <h3 id="install-linux">Linux <span class="badge">preview</span><a class="anchor" href="#install-linux" aria-label="Link to this section">#</a></h3>
+      <p><strong><a href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-x86_64.AppImage">UzTerm-x86_64.AppImage</a></strong>: make it executable and run it.</p>
+<pre class="code"><code><span class="p">$ </span>chmod +x UzTerm-x86_64.AppImage
+<span class="p">$ </span>./UzTerm-x86_64.AppImage</code></pre>
+      <p>Or the <strong><a href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-amd64.deb">UzTerm-amd64.deb</a></strong> package:</p>
+<pre class="code"><code><span class="p">$ </span>sudo apt install ./UzTerm-amd64.deb</code></pre>
+
+      <div class="note warn"><svg class="icon"><use href="#i-alert"/></svg><div>
+        <p><strong>About the preview builds.</strong> On Linux and Windows, app shortcuts use <strong>Ctrl+Shift</strong> so plain Ctrl keys stay with the terminal (see <a href="#shortcuts-other">Keyboard shortcuts</a>). These builds don't update themselves yet: UzTerm tells you when a new version is out and opens its page.</p>
+      </div></div>
+
+      <h3 id="install-requirements">What you need for agents<a class="anchor" href="#install-requirements" aria-label="Link to this section">#</a></h3>
+      <p>To run agents you need at least one of <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>, the <a href="https://github.com/openai/codex">Codex CLI</a>, <a href="https://github.com/google-gemini/gemini-cli">Gemini CLI</a> or <a href="https://opencode.ai">OpenCode</a> installed. Without them, UzTerm is a regular terminal that keeps its sessions.</p>
+    </section>
+
+    <!-- First steps -->
+    <section id="first-steps">
+      <h2><span class="num">02</span>First steps<a class="anchor" href="#first-steps" aria-label="Link to this section">#</a></h2>
+      <p>On first launch, UzTerm finds the Claude Code and Codex accounts already on your Mac. Gemini CLI and OpenCode show up in <em>New agent</em> as soon as they are installed. There is nothing to import.</p>
+      <ol class="steps-doc">
+        <li><strong>Start an agent.</strong> Press <kbd>⌘N</kbd> (<em>New agent</em>). Projects in the folders listed under <strong>Settings → General → Project folders</strong> are suggested when you start one.</li>
+        <li><strong>Open more room.</strong> <kbd>⌘T</kbd> opens a new tab; <kbd>⌘D</kbd> splits right and <kbd>⇧⌘D</kbd> splits down; <kbd>⌥⌘2</kbd> <kbd>⌥⌘3</kbd> <kbd>⌥⌘4</kbd> <kbd>⌥⌘6</kbd> pick a 2, 3, 4 or 6 pane layout.</li>
+        <li><strong>Arrange panes.</strong> Drag a pane by its header to move or swap it, or drop it on another tab. Double-click a pane header to give it the whole tab. Send a pane back to a tab of its own with its header button or by dropping it on the tab bar; click a tab's pane count to give every pane its own tab.</li>
+        <li><strong>Name things.</strong> Double-click any tab, pane or folder to rename it (or <kbd>⇧⌘R</kbd> for the pane).</li>
+        <li><strong>Give Claude pictures.</strong> Drop images or files on a terminal, paste files copied in Finder or a screenshot from the clipboard: they go in as a paste, so Claude Code and Codex attach them.</li>
+        <li><strong>Follow paths.</strong> <kbd>⌘</kbd>-click a file path in any output (<code>Read(/tmp/shot.png)</code>, <code>src/app.ts:12</code>) to open it in its app, a folder in Finder; web links open in the browser. Programs and scripts are only shown in Finder, never run.</li>
+        <li><strong>Find anything.</strong> <kbd>⌘P</kbd> opens the command palette, <kbd>⌘F</kbd> searches the terminal (match case, whole word, regex) and <kbd>⇧⌘F</kbd> searches sessions by name, folder, account or conversation.</li>
+      </ol>
+    </section>
+
+    <!-- Accounts -->
+    <section id="accounts">
+      <h2><span class="num">03</span>Accounts &amp; limits<a class="anchor" href="#accounts" aria-label="Link to this section">#</a></h2>
+      <p>Each Claude Code account is its own config folder, so you can run Personal, Work and Client next to each other in the same window. Codex (ChatGPT) accounts, plain shells and custom commands work too. Each pane knows which account and agent runs in it.</p>
+
+      <h3 id="accounts-add">Adding an account<a class="anchor" href="#accounts-add" aria-label="Link to this section">#</a></h3>
+      <p>Open <strong>Accounts</strong> (<kbd>⇧⌘A</kbd>) and choose <strong>Add account</strong>. UzTerm creates the folder, opens a tab for you to log in and, if you like, adds a shell command such as <code>claude-work</code> to <code>~/.zshrc</code> so the account works in any terminal. Your other accounts are not touched.</p>
+
+      <h3 id="accounts-limits">Limits at a glance<a class="anchor" href="#accounts-limits" aria-label="Link to this section">#</a></h3>
+      <p>The 5-hour and weekly limits of every account are shown live: in the sidebar, in the status bar and on the <strong>Usage</strong> page (<kbd>⇧⌘U</kbd>), with reset times and the tokens used on this Mac. Pick the account with headroom before you start.</p>
+      <figure>
+        <img src="../assets/img/usage.jpg" width="1600" height="1000" loading="lazy" alt="The Usage and Limits page with a card per account showing 5-hour and weekly usage rings and reset times.">
+        <figcaption>The Usage page</figcaption>
+      </figure>
+
+      <h3 id="accounts-move">Moving a conversation to another account<a class="anchor" href="#accounts-move" aria-label="Link to this section">#</a></h3>
+      <p>Click the account name on a pane (or press <kbd>⇧⌘S</kbd>) and choose another account. The conversation stops there and picks up on the account you chose, with all its history, in the same pane. You don't have to wait for a limit.</p>
+
+      <h3 id="accounts-auto">Auto switch<a class="anchor" href="#accounts-auto" aria-label="Link to this section">#</a></h3>
+      <p>Turn on <strong>Switch accounts by itself</strong> in <strong>Settings → Agents</strong>. When a Claude Code conversation stops on an account past the usage you set (session or weekly usage, whichever is higher), it moves to the account with the most room by itself. It never switches while the agent is working. With <strong>If the limit stopped it mid-task, tell it to carry on</strong>, an agent that the limit cut off is told to continue.</p>
+
+      <h3 id="accounts-fork">Forking a conversation<a class="anchor" href="#accounts-fork" aria-label="Link to this section">#</a></h3>
+      <p><kbd>⇧⌘K</kbd> opens a copy of a Claude Code conversation beside it, on the same or another account, to try another approach while the original goes on. You can also fork from the <a href="#sessions-vault">vault</a>.</p>
+
+      <h3 id="accounts-cost">What each conversation costs<a class="anchor" href="#accounts-cost" aria-label="Link to this section">#</a></h3>
+      <p>Every agent pane shows what its conversation has spent so far, at API prices. Hover it for input, output and cache tokens, subagents, the model and how full the context is. The numbers are read from Claude Code's, Codex's and OpenCode's own records.</p>
+    </section>
+
+    <!-- Sessions -->
+    <section id="sessions">
+      <h2><span class="num">04</span>Sessions &amp; vault<a class="anchor" href="#sessions" aria-label="Link to this section">#</a></h2>
+
+      <h3 id="sessions-restore">Sessions that outlive the window<a class="anchor" href="#sessions-restore" aria-label="Link to this section">#</a></h3>
+      <p>Close the window, quit, crash, update or reboot: tabs, splits, scrollback and working folders come back. Agents that were running are resumed with their conversation id (<code>claude --resume …</code>, <code>codex resume …</code>). Resuming after a restart can be turned off with <strong>Resume agents automatically after a restart</strong> in <strong>Settings → Agents</strong>.</p>
+
+      <h3 id="sessions-quit">Quitting vs. stopping<a class="anchor" href="#sessions-quit" aria-label="Link to this section">#</a></h3>
+      <p>Quitting UzTerm with <kbd>⌘Q</kbd> leaves your sessions running in the background. To stop them all, use <strong>Settings → System → Stop all sessions and quit</strong>.</p>
+
+      <h3 id="sessions-folders">Folders in the sidebar<a class="anchor" href="#sessions-folders" aria-label="Link to this section">#</a></h3>
+      <p>The sidebar groups sessions by project. Drag a session onto another to group them, drag folders into folders, reorder anything. Sessions that close stay in their folder: the folder's play button starts them again, resumes their conversations and opens the whole folder in one tab.</p>
+
+      <h3 id="sessions-vault">The session vault<a class="anchor" href="#sessions-vault" aria-label="Link to this section">#</a></h3>
+      <p>The vault (<kbd>⇧⌘O</kbd>) lists every conversation of every account in one searchable list: titles, prompts and folders. Read a conversation, then <strong>Resume</strong>, <strong>Resume in split</strong>, <strong>Fork</strong> or export it as Markdown. The vault only reads conversations where Claude Code and Codex keep them.</p>
+      <figure>
+        <img src="../assets/img/vault.jpg" width="1600" height="1000" loading="lazy" alt="The Session Vault with a search box, account filters, a list of conversations and an open conversation with Resume, Resume in split and Fork buttons.">
+        <figcaption>Session vault: search, read, resume</figcaption>
+      </figure>
+    </section>
+
+    <!-- Notifications -->
+    <section id="notifications">
+      <h2><span class="num">05</span>Notifications &amp; Telegram<a class="anchor" href="#notifications" aria-label="Link to this section">#</a></h2>
+      <p>Each pane knows whether its agent is working or waiting for you. You get a notification when an agent finishes, and when it stops to ask for a permission or an answer (its dot turns red). Under <strong>Settings → Notifications → On this computer</strong> you choose which of these you get and whether they make a sound.</p>
+
+      <h3 id="telegram">Pair a Telegram bot<a class="anchor" href="#telegram" aria-label="Link to this section">#</a></h3>
+      <p>When you step away, UzTerm can tell your phone when an agent finishes or asks something, and you answer from there. It takes about a minute.</p>
+      <ol class="steps-doc">
+        <li><strong>Make a bot.</strong> In Telegram, open a chat with <strong>@BotFather</strong>, send <code>/newbot</code> and follow its questions. It gives you a <strong>bot token</strong>.</li>
+        <li><strong>Turn it on in UzTerm.</strong> Open <strong>Settings → Notifications</strong>, switch on <strong>Send to Telegram and take commands from it</strong> and paste the token. The token is kept only on your computer.</li>
+        <li><strong>Pair.</strong> UzTerm shows a code. Send that code to your bot from the chat you want to use. UzTerm then shows which chat it is paired with. Only that chat is listened to.</li>
+        <li><strong>Check it.</strong> Click <strong>Send a test message</strong>. You can <strong>Unpair</strong> at any time.</li>
+      </ol>
+      <p>Then choose how it behaves:</p>
+      <ul>
+        <li><strong>Only while UzTerm is in the background</strong>: no messages while you are using it.</li>
+        <li><strong>Include the last lines of the terminal</strong>: the message shows the pane's screen. Turn it off to send only the pane's name, project and account.</li>
+        <li><strong>Let the chat type into terminals</strong>: allows replies, <code>/send</code> and the buttons.</li>
+      </ul>
+
+      <h3 id="telegram-commands">Answering and chat commands<a class="anchor" href="#telegram-commands" aria-label="Link to this section">#</a></h3>
+      <p>When an agent finishes or stops to ask something while you are away, the message shows its screen with <strong>1 / 2 / 3 / Esc</strong> buttons. <strong>Reply</strong> to the message and your text is typed into that pane.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+          <tbody>
+            <tr><td class="k"><code>/list</code></td><td>Open sessions and what they are doing</td></tr>
+            <tr><td class="k"><code>/screen 2</code></td><td>What pane 2 shows</td></tr>
+            <tr><td class="k"><code>/send 2 run the tests too</code></td><td>Type the text into pane 2 and press Enter</td></tr>
+            <tr><td class="k"><code>/stop 2</code></td><td>Stop the agent in pane 2 (sends Esc)</td></tr>
+            <tr><td class="k"><code>/limit</code></td><td>The limits of every account</td></tr>
+            <tr><td class="k"><code>/help</code></td><td>Lists the commands</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>A pane's name works in place of its number, for example <code>/screen uzterm</code>. The Turkish commands (<code>/liste</code>, <code>/ekran</code>, <code>/yaz</code>, <code>/dur</code>) work too.</p>
+      <div class="note"><svg class="icon"><use href="#i-info"/></svg><div>
+        <p>Telegram messages pass through Telegram's servers. They carry the pane's name, project, account and, unless you turn it off, the last lines of its screen. See <a href="#privacy">Privacy</a>.</p>
+      </div></div>
+    </section>
+
+    <!-- Agent tools -->
+    <section id="agent-tools">
+      <h2><span class="num">06</span>Agent tools<a class="anchor" href="#agent-tools" aria-label="Link to this section">#</a></h2>
+      <p>Claude Code, Codex, Gemini CLI and OpenCode running in a pane get UzTerm's own tools. With them an agent can:</p>
+      <ul>
+        <li>list the panes,</li>
+        <li>read another pane's screen,</li>
+        <li>type into another pane,</li>
+        <li>open a pane beside it, for a dev server or a second agent,</li>
+        <li>wait until that pane is ready,</li>
+        <li>close what it opened.</li>
+      </ul>
+
+      <h3 id="agent-tools-examples">Example prompts<a class="anchor" href="#agent-tools-examples" aria-label="Link to this section">#</a></h3>
+<pre class="code"><code><span class="p">&gt; </span>start the dev server beside you and fix the errors it prints
+<span class="p">&gt; </span>ask Codex in pane 3 to review this diff and wait for its answer</code></pre>
+
+      <h3 id="agent-tools-how">How it is set up<a class="anchor" href="#agent-tools-how" aria-label="Link to this section">#</a></h3>
+      <p>The tools are a small MCP server that UzTerm's own binary runs. UzTerm registers it with every Claude Code account, every Codex home, Gemini CLI and OpenCode:</p>
+<pre class="code"><code><span class="c"># each Claude Code account</span>
+claude mcp add -s user uzterm
+
+<span class="c"># each Codex home, in config.toml</span>
+[mcp_servers.uzterm]
+
+<span class="c"># Gemini CLI, in ~/.gemini/settings.json (trusted folders only)</span>
+"mcpServers": { "uzterm": … }
+
+<span class="c"># OpenCode, in ~/.config/opencode/opencode.json</span>
+"mcp": { "uzterm": { "type": "local", … } }</code></pre>
+      <p>The server finds the pane it runs in from its parent processes and passes each call to the app over a socket only you can open. Started outside UzTerm, it offers no tools. Nothing leaves your computer.</p>
+
+      <h3 id="agent-tools-off">Turning it off<a class="anchor" href="#agent-tools-off" aria-label="Link to this section">#</a></h3>
+      <p>Switch off <strong>Agents can use UzTerm</strong> in <strong>Settings → Agents</strong>. The change applies to agents started after it.</p>
+    </section>
+
+    <!-- Shortcuts -->
+    <section id="shortcuts">
+      <h2><span class="num">07</span>Keyboard shortcuts<a class="anchor" href="#shortcuts" aria-label="Link to this section">#</a></h2>
+      <h3 id="shortcuts-mac">macOS<a class="anchor" href="#shortcuts-mac" aria-label="Link to this section">#</a></h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Action</th><th scope="col">Keys</th></tr></thead>
+          <tbody>
+            <tr class="group"><td colspan="2">Agents &amp; accounts</td></tr>
+            <tr><td>New agent</td><td class="k"><kbd>⌘N</kbd></td></tr>
+            <tr><td>Switch account</td><td class="k"><kbd>⇧⌘S</kbd></td></tr>
+            <tr><td>Fork conversation</td><td class="k"><kbd>⇧⌘K</kbd></td></tr>
+            <tr><td>Search sessions</td><td class="k"><kbd>⇧⌘F</kbd></td></tr>
+            <tr class="group"><td colspan="2">Tabs &amp; panes</td></tr>
+            <tr><td>New tab</td><td class="k"><kbd>⌘T</kbd></td></tr>
+            <tr><td>Split right</td><td class="k"><kbd>⌘D</kbd></td></tr>
+            <tr><td>Split down</td><td class="k"><kbd>⇧⌘D</kbd></td></tr>
+            <tr><td>Layout: 2 · 3 · 4 · 6 panes</td><td class="k"><kbd>⌥⌘2</kbd> <kbd>⌥⌘3</kbd> <kbd>⌥⌘4</kbd> <kbd>⌥⌘6</kbd></td></tr>
+            <tr><td>Next pane</td><td class="k"><kbd>⌘]</kbd></td></tr>
+            <tr><td>Next / previous tab</td><td class="k"><kbd>⇧⌘]</kbd> <kbd>⇧⌘[</kbd></td></tr>
+            <tr><td>Rename pane</td><td class="k"><kbd>⇧⌘R</kbd></td></tr>
+            <tr><td>Maximize pane</td><td class="k"><kbd>⇧⌘↩</kbd></td></tr>
+            <tr><td>Close pane</td><td class="k"><kbd>⌘W</kbd></td></tr>
+            <tr><td>Pane to its own tab</td><td class="k"><kbd>⇧⌘T</kbd></td></tr>
+            <tr><td>Each pane its own tab</td><td class="k"><kbd>⌥⇧⌘T</kbd></td></tr>
+            <tr class="group"><td colspan="2">Views</td></tr>
+            <tr><td>Command palette</td><td class="k"><kbd>⌘P</kbd></td></tr>
+            <tr><td>Toggle sidebar</td><td class="k"><kbd>⌘B</kbd></td></tr>
+            <tr><td>Vault</td><td class="k"><kbd>⇧⌘O</kbd></td></tr>
+            <tr><td>Usage</td><td class="k"><kbd>⇧⌘U</kbd></td></tr>
+            <tr><td>Accounts</td><td class="k"><kbd>⇧⌘A</kbd></td></tr>
+            <tr><td>Settings</td><td class="k"><kbd>⌘,</kbd></td></tr>
+            <tr class="group"><td colspan="2">Terminal</td></tr>
+            <tr><td>Find</td><td class="k"><kbd>⌘F</kbd></td></tr>
+            <tr><td>Find next / previous</td><td class="k"><kbd>⌘G</kbd> <kbd>⇧⌘G</kbd></td></tr>
+            <tr><td>Clear</td><td class="k"><kbd>⌘K</kbd></td></tr>
+            <tr><td>Font size</td><td class="k"><kbd>⌘=</kbd> <kbd>⌘-</kbd> <kbd>⌘0</kbd></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="shortcuts-other">Linux and Windows<a class="anchor" href="#shortcuts-other" aria-label="Link to this section">#</a></h3>
+      <p>App shortcuts use <strong>Ctrl+Shift</strong> there, so plain Ctrl keys stay with the terminal:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">On macOS</th><th scope="col">On Linux and Windows</th><th scope="col">Example</th></tr></thead>
+          <tbody>
+            <tr><td><kbd>⌘</kbd></td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd></td><td><kbd>⌘D</kbd> → <kbd>Ctrl+Shift+D</kbd></td></tr>
+            <tr><td><kbd>⇧⌘</kbd></td><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Shift</kbd></td><td><kbd>⇧⌘D</kbd> → <kbd>Ctrl+Alt+Shift+D</kbd></td></tr>
+            <tr><td>Copy / paste</td><td><kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Tab numbers, font size and settings stay on plain Ctrl. The 2·3·4·6 layouts are in the tab bar's layout menu.</p>
+    </section>
+
+    <!-- Settings -->
+    <section id="settings">
+      <h2><span class="num">08</span>Settings<a class="anchor" href="#settings" aria-label="Link to this section">#</a></h2>
+      <p>Open settings with <kbd>⌘,</kbd>. They are in six plain groups:</p>
+      <div class="groups">
+        <div class="card">
+          <h3><span class="n">1</span>General</h3>
+          <p>Language and the folders where your projects live.</p>
+          <ul><li>Language: follow the system, English or Türkçe</li><li>Project folders, suggested when you start an agent</li><li>Ask before closing a pane with a running program</li></ul>
+        </div>
+        <div class="card">
+          <h3><span class="n">2</span>Appearance</h3>
+          <p>Theme, background, font and how panes look.</p>
+          <ul><li>20 themes; one theme or follow the system's light and dark mode</li><li>Scenes or your own picture, with strength, blur and opacity</li><li>Font, weight, line height, letter spacing, cursor, padding, dim other panes</li></ul>
+        </div>
+        <div class="card">
+          <h3><span class="n">3</span>Terminal</h3>
+          <p>The shell new panes start, and how the terminal behaves.</p>
+          <ul><li>Shell (your login shell by default; PowerShell on Windows)</li><li>Scrollback lines, copy on select, Option as Meta key</li></ul>
+        </div>
+        <div class="card">
+          <h3><span class="n">4</span>Agents</h3>
+          <p>Claude Code, Codex, Gemini CLI and OpenCode: resuming, accounts and what they may do in UzTerm.</p>
+          <ul><li>Resume agents automatically after a restart</li><li>Agents can use UzTerm (<a href="#agent-tools">agent tools</a>)</li><li><a href="#accounts-auto">Auto switch</a> and the usage it switches at</li></ul>
+        </div>
+        <div class="card">
+          <h3><span class="n">5</span>Notifications</h3>
+          <p>Hear about agents that finish or need you, on this computer or on your phone.</p>
+          <ul><li>Desktop notifications and sound</li><li><a href="#telegram">Telegram</a> pairing and options</li></ul>
+        </div>
+        <div class="card">
+          <h3><span class="n">6</span>System</h3>
+          <p>Updates and the background service that keeps your sessions.</p>
+          <ul><li>Automatic update downloads</li><li>Background service: restart it, open its log or the data folder</li><li>Stop all sessions and quit</li></ul>
+        </div>
+      </div>
+      <figure>
+        <img src="../assets/img/settings.jpg" width="1600" height="1000" loading="lazy" alt="Appearance settings with theme cards grouped as Uzmoon, UzTerm and Classics, and a live preview.">
+        <figcaption>Settings → Appearance</figcaption>
+      </figure>
+    </section>
+
+    <!-- Privacy -->
+    <section id="privacy">
+      <h2><span class="num">09</span>Privacy<a class="anchor" href="#privacy" aria-label="Link to this section">#</a></h2>
+      <p><strong>No account, no telemetry, no analytics.</strong> UzTerm makes two kinds of requests on its own, and a third if you turn on Telegram.</p>
+      <ul>
+        <li><strong>The update check.</strong> It asks GitHub for the latest UzTerm release every few hours, without sending anything about you or your Mac.</li>
+        <li><strong>The limits check for Claude accounts.</strong> It goes straight from your Mac to Anthropic with that account's own login, which is read from the macOS keychain and never stored or sent anywhere else. Codex limits are read from local session files.</li>
+      </ul>
+      <p>Your conversations stay where each agent keeps them, and UzTerm only reads them. Moving or forking a conversation to another account copies its file between the two accounts' folders on your Mac.</p>
+      <p>The <strong>agent tools</strong> never leave your computer: the agents talk to UzTerm over a local socket only your user can open.</p>
+      <p><strong>Telegram</strong> is off until you turn it on. Then UzTerm talks only to Telegram's API with your bot's token, and only to the chat you paired. Its messages carry the pane's name, project, account and (unless you turn it off) the last lines of its screen, so they pass through Telegram's servers. The token stays in UzTerm's settings on your computer.</p>
+      <p>Everything UzTerm keeps is in <code>~/.uzterm</code>.</p>
+    </section>
+
+    <!-- Build -->
+    <section id="build">
+      <h2><span class="num">10</span>Build from source<a class="anchor" href="#build" aria-label="Link to this section">#</a></h2>
+      <p>Requires Node.js 22 or later. On Linux, node-pty compiles during install, so you need <code>python3</code>, <code>make</code> and <code>g++</code>.</p>
+<pre class="code"><code>git clone https://github.com/ahmeterdgn/uzterm.git
+cd uzterm
+npm install        <span class="c"># also fixes node-pty permissions and patches xterm's WebGL renderer</span>
+npm run dev        <span class="c"># run with hot reload</span>
+npm test           <span class="c"># unit tests plus end-to-end daemon tests with real shells</span>
+npm run dist       <span class="c"># DMGs for Apple Silicon and Intel in dist/ (on macOS)</span>
+npm run dist:linux <span class="c"># AppImage and deb (on Linux)</span>
+npm run dist:win   <span class="c"># installer (on Windows)</span></code></pre>
+      <h3 id="build-arch">How the pieces fit<a class="anchor" href="#build-arch" aria-label="Link to this section">#</a></h3>
+      <ul>
+        <li>The window is an Electron app with <a href="https://xtermjs.org">xterm.js</a> (WebGL) on screen.</li>
+        <li>The shells run in <code>uzterm-daemon</code>, a small background process that holds every pty (<a href="https://github.com/microsoft/node-pty">node-pty</a>) and talks to the window over a Unix socket (a named pipe on Windows).</li>
+        <li>Closing or crashing the window doesn't touch the daemon. The next window attaches to it and gets each screen back exactly as it was.</li>
+        <li>The daemon writes each session's scrollback to disk. After a reboot, sessions come back with their output, and the agents that were running are started again with <code>--resume</code> and the conversation id they had.</li>
+        <li>Agents are recognized by process, and their conversation id and working/waiting state come from Claude Code's own session registry, so nothing is injected into your shell.</li>
+      </ul>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="faq">
+      <h2><span class="num">11</span>Troubleshooting &amp; FAQ<a class="anchor" href="#faq" aria-label="Link to this section">#</a></h2>
+      <details>
+        <summary>macOS says UzTerm can't be opened.</summary>
+        <div><p>The app is not notarized by Apple. Open <strong>System Settings → Privacy &amp; Security</strong>, scroll down and click <strong>Open Anyway</strong>, or run <code>xattr -dr com.apple.quarantine /Applications/UzTerm.app</code> once. See <a href="#install-macos">Install on macOS</a>.</p></div>
+      </details>
+      <details>
+        <summary>Windows shows a SmartScreen warning.</summary>
+        <div><p>The installer is not signed. Click <strong>More info → Run anyway</strong>.</p></div>
+      </details>
+      <details>
+        <summary>Do I need Claude Code, Codex, Gemini CLI or OpenCode?</summary>
+        <div><p>Only to run agents. Without them, UzTerm is a regular terminal that keeps its sessions.</p></div>
+      </details>
+      <details>
+        <summary>I quit UzTerm. Are my sessions still running?</summary>
+        <div><p>Yes. Quitting with <kbd>⌘Q</kbd> leaves them running in the background, and the next window gets them back. To stop everything, use <strong>Settings → System → Stop all sessions and quit</strong>.</p></div>
+      </details>
+      <details>
+        <summary>Is the cost on a pane what I pay?</summary>
+        <div><p>It is what the conversation has spent at API prices, read from Claude Code's, Codex's and OpenCode's own records. On a subscription you don't pay this separately; it shows what the usage is worth.</p></div>
+      </details>
+      <details>
+        <summary>An agent doesn't seem to have the UzTerm tools.</summary>
+        <div><p>Check that <strong>Agents can use UzTerm</strong> is on in <strong>Settings → Agents</strong>; the setting applies to agents started after the change, so start the agent again. The tools only work inside UzTerm: started outside it, the server offers no tools.</p></div>
+      </details>
+      <details>
+        <summary>The Linux or Windows build doesn't update itself.</summary>
+        <div><p>That is expected for the preview builds: UzTerm tells you when a new version is out and opens its page.</p></div>
+      </details>
+      <details>
+        <summary>Ctrl+C doesn't copy on Linux or Windows.</summary>
+        <div><p>Plain Ctrl keys stay with the terminal. Copy and paste are <kbd>Ctrl+Shift+C</kbd> / <kbd>Ctrl+Shift+V</kbd>. See <a href="#shortcuts-other">the shortcut rule</a>.</p></div>
+      </details>
+      <details>
+        <summary>Does moving a conversation to another account upload it anywhere?</summary>
+        <div><p>No. Moving or forking a conversation copies its file between the two accounts' folders on your Mac.</p></div>
+      </details>
+      <details>
+        <summary>Where does UzTerm keep its data?</summary>
+        <div><p>Everything UzTerm keeps is in <code>~/.uzterm</code>. Your conversations stay where each agent keeps them.</p></div>
+      </details>
+      <details>
+        <summary>Is UzTerm made by Anthropic or OpenAI?</summary>
+        <div><p>No. UzTerm is an independent project by <a href="https://uzmoon.com">Uzmoon</a> and is not affiliated with Anthropic, OpenAI, Google or the OpenCode project. Claude, Claude Code, ChatGPT, Codex, Gemini and OpenCode are trademarks of their owners.</p></div>
+      </details>
+      <p style="margin-top:20px">Something else? <a href="https://github.com/ahmeterdgn/uzterm/issues">Open an issue on GitHub</a>.</p>
+    </section>
+
+    <div class="doc-next">
+      <span><a href="../index.html">← UzTerm home</a></span>
+      <span><a href="../tr/docs/index.html" hreflang="tr" lang="tr" data-lang-switch>Bu sayfa Türkçe →</a></span>
+    </div>
+  </main>
+</div>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <p class="legal" style="margin:0"><a href="https://github.com/ahmeterdgn/uzterm/blob/main/LICENSE">MIT</a> © <a href="https://uzmoon.com">Uzmoon</a>. UzTerm is an independent project and is not affiliated with Anthropic, OpenAI, Google or the OpenCode project. Claude, Claude Code, ChatGPT, Codex, Gemini and OpenCode are trademarks of their owners.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/ahmeterdgn/uzterm/releases/latest"><img src="docs/banner.png" alt="UzTerm: the terminal that never loses a session. Run Claude Code and Codex agents side by side, on all your accounts, with every limit in view."></a>
+  <a href="https://github.com/ahmeterdgn/uzterm/releases/latest"><img src="docs/banner.png" alt="UzTerm: the terminal that never loses a session. Run Claude Code, Codex, Gemini CLI and OpenCode side by side, on all your accounts, with every limit in view."></a>
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
   <a href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-x86_64.AppImage"><img src="https://img.shields.io/badge/Download-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download for Linux"></a>
 </p>
 
-<p align="center"><a href="#türkçe">Türkçe ↓</a></p>
+<p align="center"><a href="https://ahmeterdgn.github.io/uzterm/"><b>Website</b></a> · <a href="https://ahmeterdgn.github.io/uzterm/docs/index.html"><b>Docs</b></a> · <a href="#türkçe">Türkçe ↓</a></p>
 
 ---
 
@@ -36,11 +36,12 @@ And when you step away, they can still reach you: UzTerm tells your phone when a
 ## Features
 
 - **Sessions that outlive the window.** Close the window, quit, crash, update or reboot: tabs, splits, scrollback and working folders come back. Agents that were running are resumed with their conversation id (`claude --resume …`, `codex resume …`).
+- **Claude Code, Codex, Gemini CLI and OpenCode.** UzTerm recognizes all four in a pane, shows whether each is working or waiting for you, resumes their conversations after a restart (`gemini --resume …`, `opencode --session …`) and gives them the agent tools below. Gemini CLI and OpenCode show up in *New agent* as soon as they are installed; OpenCode panes also show what their conversation cost.
 - **Every account, side by side.** Each Claude Code account is its own config folder, so you can run Personal, Work and Client next to each other in the same window. Codex (ChatGPT) accounts, plain shells and custom commands too. *Add account* creates the folder, opens a tab to log in and, if you like, adds a shell command such as `claude-work` to `~/.zshrc`.
 - **Move a conversation to another account, any time.** One click on a pane's account (or `⇧⌘S`) and the conversation stops there and picks up on the account you choose, with all its history, in the same pane. No need to wait for a limit. Turn on **auto switch** and a Claude Code conversation that stops on an account past the usage you set moves to the account with the most room by itself; if the limit cut it off mid-task, it is told to carry on.
-- **Agents can use the terminal.** Claude Code and Codex running in a pane get UzTerm's own tools: list the panes, read another pane's screen, type into it, open a pane beside them for a dev server or a second agent, wait until it is ready and close what they opened. Ask *"start the dev server beside you and fix the errors it prints"* or *"ask Codex in pane 3 to review this diff and wait for its answer"*. UzTerm adds itself to every account as an MCP server; turn it off in **Settings → Agents**.
+- **Agents can use the terminal.** Claude Code, Codex, Gemini CLI and OpenCode running in a pane get UzTerm's own tools: list the panes, read another pane's screen, type into it, open a pane beside them for a dev server or a second agent, wait until it is ready and close what they opened. Ask *"start the dev server beside you and fix the errors it prints"* or *"ask Codex in pane 3 to review this diff and wait for its answer"*. UzTerm adds itself to every account as an MCP server; turn it off in **Settings → Agents**.
 - **Answer your agents from your phone.** Connect a Telegram bot (made with @BotFather in a minute) and pair it with a code from **Settings → Notifications**. When an agent finishes or stops to ask something while you are away, the message shows its screen with **1 / 2 / 3 / Esc** buttons; reply to the message and your text is typed into that pane. `/list`, `/screen 2`, `/send 2 run the tests too`, `/stop 2` and `/limit` work from the chat. Only the paired chat is listened to.
-- **What each conversation costs.** Every agent pane shows what its conversation has spent so far, at API prices, with input, output and cache tokens, subagents, the model and how full the context is on hover. Read from Claude Code's and Codex's own transcripts.
+- **What each conversation costs.** Every agent pane shows what its conversation has spent so far, at API prices, with input, output and cache tokens, subagents, the model and how full the context is on hover. Read from Claude Code's, Codex's and OpenCode's own records.
 - **Fork a conversation.** `⇧⌘K` opens a copy of a Claude Code conversation beside it, on the same or another account, to try another approach while the original goes on.
 - **Limits at a glance.** The 5-hour and weekly limits of every account, live: in the sidebar, in the status bar and on the Usage page, with reset times and the tokens used on this Mac. Pick the account with headroom before you start.
 - **Session vault.** Every conversation of every account in one searchable list (titles, prompts, folders). Read it, then **Resume**, **Resume in split**, **Fork** or export it as Markdown.
@@ -57,6 +58,11 @@ And when you step away, they can still reach you: UzTerm tells your phone when a
 - **Settings in six plain groups:** General, Appearance, Terminal, Agents, Notifications, System.
 - **English and Turkish**, following your system's language or set by hand.
 
+<p align="center">
+  <img src="docs/screenshots/agents.png" alt="Claude Code, Codex, Gemini CLI and OpenCode working side by side in one tab">
+  <br><sub>Four agents in one tab: Claude Code, Codex, Gemini CLI (waiting for a permission) and OpenCode</sub>
+</p>
+
 <table>
   <tr>
     <td><img src="docs/screenshots/usage.png" alt="Usage and limits of every account"></td>
@@ -69,7 +75,7 @@ And when you step away, they can still reach you: UzTerm tells your phone when a
 </table>
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Appearance settings with themes and live preview">
+  <img src="docs/screenshots/settings.png" alt="Appearance settings with themes and live preview, in six groups">
   <br><sub>Appearance: 20 themes, scenes, your own background, live preview</sub>
 </p>
 
@@ -92,7 +98,7 @@ From then on UzTerm updates itself: when a new version is out it downloads in th
 - App shortcuts use **Ctrl+Shift** there, so plain Ctrl keys stay with the terminal: ⌘D → Ctrl+Shift+D, ⇧⌘D → Ctrl+Alt+Shift+D, copy and paste are Ctrl+Shift+C / V. The 2·3·4·6 layouts are in the tab bar's layout menu.
 - These builds don't update themselves yet: UzTerm tells you when a new version is out and opens its page.
 
-UzTerm finds the Claude Code and Codex accounts already on your Mac on first launch. To run agents you need [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and/or the [Codex CLI](https://github.com/openai/codex) installed. Without them, UzTerm is a regular terminal that keeps its sessions.
+UzTerm finds the Claude Code and Codex accounts already on your Mac on first launch. To run agents you need at least one of [Claude Code](https://docs.anthropic.com/en/docs/claude-code), the [Codex CLI](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli) or [OpenCode](https://opencode.ai) installed. Without them, UzTerm is a regular terminal that keeps its sessions.
 
 ## Keyboard shortcuts
 
@@ -121,12 +127,12 @@ On Linux and Windows: ⌘ → Ctrl+Shift, ⇧⌘ → Ctrl+Alt+Shift; tab numbers
 - The daemon writes each session's scrollback to disk. After a reboot, sessions come back with their output, and the agents that were running are started again with `--resume` and the conversation id they had.
 - Agents are recognized by process, and their conversation id and working/waiting state come from Claude Code's own session registry, so nothing is injected into your shell.
 - Quitting UzTerm with `⌘Q` leaves your sessions running in the background. To stop them all, use **Settings → System → Stop all sessions and quit**.
-- The agent tools are a small MCP server that UzTerm's own binary runs. UzTerm registers it with every Claude Code account (`claude mcp add -s user uzterm`) and every Codex home (`[mcp_servers.uzterm]` in `config.toml`). It finds the pane it runs in from its parent processes and passes each call to the app over a socket only you can open. Started outside UzTerm, it offers no tools.
+- The agent tools are a small MCP server that UzTerm's own binary runs. UzTerm registers it with every Claude Code account (`claude mcp add -s user uzterm`) every Codex home (`[mcp_servers.uzterm]` in `config.toml`), Gemini CLI (`mcpServers` in `~/.gemini/settings.json`) and OpenCode (`mcp` in `~/.config/opencode/opencode.json`). Gemini CLI only starts it in folders you trust. It finds the pane it runs in from its parent processes and passes each call to the app over a socket only you can open. Started outside UzTerm, it offers no tools.
 - Everything UzTerm keeps is in `~/.uzterm`.
 
 ## Privacy
 
-No account, no telemetry, no analytics. UzTerm makes two kinds of requests on its own, and a third if you turn on Telegram. One is the update check: it asks GitHub for the latest UzTerm release every few hours, without sending anything about you or your Mac. The other is the limits check for Claude accounts. It goes straight from your Mac to Anthropic with that account's own login, which is read from the macOS keychain and never stored or sent anywhere else. Codex limits are read from local session files. Your conversations stay where Claude Code and Codex keep them, and the vault only reads them. Moving or forking a conversation to another account copies its file between the two accounts' folders on your Mac.
+No account, no telemetry, no analytics. UzTerm makes two kinds of requests on its own, and a third if you turn on Telegram. One is the update check: it asks GitHub for the latest UzTerm release every few hours, without sending anything about you or your Mac. The other is the limits check for Claude accounts. It goes straight from your Mac to Anthropic with that account's own login, which is read from the macOS keychain and never stored or sent anywhere else. Codex limits are read from local session files. Your conversations stay where each agent keeps them, and UzTerm only reads them. Moving or forking a conversation to another account copies its file between the two accounts' folders on your Mac.
 
 The **agent tools** never leave your computer: the agents talk to UzTerm over a local socket only your user can open.
 
@@ -151,13 +157,13 @@ npm run dist:win   # installer (on Windows)
 
 [MIT](LICENSE) © [Uzmoon](https://uzmoon.com)
 
-UzTerm is an independent project and is not affiliated with Anthropic or OpenAI. Claude, Claude Code, ChatGPT and Codex are trademarks of their owners.
+UzTerm is an independent project and is not affiliated with Anthropic, OpenAI, Google or the OpenCode project. Claude, Claude Code, ChatGPT, Codex, Gemini and OpenCode are trademarks of their owners.
 
 ---
 
 <a name="türkçe"></a>
 <p align="center">
-  <a href="https://github.com/ahmeterdgn/uzterm/releases/latest"><img src="docs/banner-tr.png" alt="UzTerm: oturumlarını asla kaybetmeyen terminal. Claude Code ve Codex ajanlarını tüm hesaplarında yan yana çalıştır, her limit gözünün önünde."></a>
+  <a href="https://github.com/ahmeterdgn/uzterm/releases/latest"><img src="docs/banner-tr.png" alt="UzTerm: oturumlarını asla kaybetmeyen terminal. Claude Code, Codex, Gemini CLI ve OpenCode ajanlarını tüm hesaplarında yan yana çalıştır, her limit gözünün önünde."></a>
 </p>
 
 <p align="center">
@@ -170,6 +176,8 @@ UzTerm is an independent project and is not affiliated with Anthropic or OpenAI.
   <a href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-x86_64.AppImage"><img src="https://img.shields.io/badge/%C4%B0ndir-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux için indir"></a>
 </p>
 
+<p align="center"><a href="https://ahmeterdgn.github.io/uzterm/tr/index.html"><b>Web sitesi</b></a> · <a href="https://ahmeterdgn.github.io/uzterm/tr/docs/index.html"><b>Belgeler</b></a></p>
+
 ## Neden UzTerm?
 
 Üç ajan çalışıyor, dördüncü panelde geliştirme sunucusu açık; iki Claude hesabın var çünkü biri çarşambaya limite dayanıyor. Sonra terminal penceresi kapanıyor ya da Mac güncelleme için yeniden başlıyor ve her şey gidiyor: çıktılar, paneller, hangi sohbetin nerede çalıştığı.
@@ -181,11 +189,12 @@ Bilgisayardan kalktığında da sana ulaşırlar: bir ajan işini bitirince ya d
 ## Özellikler
 
 - **Pencereden uzun yaşayan oturumlar.** Pencereyi kapat, uygulamadan çık, çöksün, güncelle ya da yeniden başlat: sekmeler, bölünmüş paneller, çıktılar ve çalışma klasörleri geri gelir. Çalışan ajanlar sohbet kimlikleriyle devam ettirilir (`claude --resume …`, `codex resume …`).
+- **Claude Code, Codex, Gemini CLI ve OpenCode.** UzTerm dördünü de panelde tanır, her birinin çalıştığını ya da seni beklediğini gösterir, yeniden başlatmadan sonra konuşmalarına devam eder (`gemini --resume …`, `opencode --session …`) ve onlara aşağıdaki ajan araçlarını verir. Gemini CLI ve OpenCode kurulur kurulmaz *Yeni ajan*'da görünür; OpenCode panelleri konuşmanın maliyetini de gösterir.
 - **Tüm hesapların yan yana.** Her Claude Code hesabı kendi ayar klasörüdür; Kişisel, İş ve Müşteri hesaplarını aynı pencerede yan yana çalıştırırsın. Codex (ChatGPT) hesapları, düz kabuklar ve özel komutlar da olur. *Hesap ekle* klasörü oluşturur, giriş yapman için bir sekme açar, istersen `~/.zshrc`'ye `claude-is` gibi bir komut ekler.
 - **Konuşmayı her an başka bir hesaba taşı.** Paneldeki hesap adına tek tık (ya da `⇧⌘S`): konuşma orada durur ve seçtiğin hesapta tüm geçmişiyle, aynı panelde devam eder. Limitin dolmasını beklemen gerekmez. **Otomatik geçişi** açarsan, belirlediğin dolulukları geçmiş bir hesapta duran Claude Code konuşması en çok yeri kalan hesaba kendiliğinden geçer; limit işi yarıda kestiyse devam etmesi söylenir.
-- **Ajanlar terminali kullanabilir.** Bir panelde çalışan Claude Code ve Codex, UzTerm'in kendi araçlarını alır: panelleri listeler, başka bir panelin ekranını okur, ona yazar, geliştirme sunucusu ya da ikinci bir ajan için yanına panel açar, hazır olmasını bekler ve açtığını kapatır. *"Geliştirme sunucusunu yanında başlat, çıkan hataları düzelt"* ya da *"3. paneldeki Codex'e bu değişikliği incelet, cevabını bekle"* demen yeter. UzTerm kendini her hesaba MCP sunucusu olarak ekler; **Ayarlar → Ajanlar**'dan kapatabilirsin.
+- **Ajanlar terminali kullanabilir.** Bir panelde çalışan Claude Code, Codex, Gemini CLI ve OpenCode, UzTerm'in kendi araçlarını alır: panelleri listeler, başka bir panelin ekranını okur, ona yazar, geliştirme sunucusu ya da ikinci bir ajan için yanına panel açar, hazır olmasını bekler ve açtığını kapatır. *"Geliştirme sunucusunu yanında başlat, çıkan hataları düzelt"* ya da *"3. paneldeki Codex'e bu değişikliği incelet, cevabını bekle"* demen yeter. UzTerm kendini her hesaba MCP sunucusu olarak ekler; **Ayarlar → Ajanlar**'dan kapatabilirsin.
 - **Ajanlarına telefondan cevap ver.** Bir Telegram botu bağla (@BotFather ile bir dakikada yapılır) ve **Ayarlar → Bildirimler**'deki kodla eşleştir. Sen yokken bir ajan işini bitirince ya da bir şey sormak için durunca, ekranıyla birlikte **1 / 2 / 3 / Esc** butonlu bir mesaj gelir; mesaja yanıt yazarsan yazdığın o panele girilir. Sohbetten `/liste`, `/ekran 2`, `/yaz 2 testleri de çalıştır`, `/dur 2` ve `/limit` çalışır. Yalnızca eşleşen sohbet dinlenir.
-- **Her konuşmanın maliyeti.** Her ajan paneli konuşmasının şimdiye kadar API fiyatlarıyla ne tuttuğunu gösterir; üzerine gelince girdi, çıktı ve önbellek token'ları, alt ajanlar, model ve bağlamın ne kadar dolu olduğu. Claude Code ve Codex'in kendi kayıtlarından okunur.
+- **Her konuşmanın maliyeti.** Her ajan paneli konuşmasının şimdiye kadar API fiyatlarıyla ne tuttuğunu gösterir; üzerine gelince girdi, çıktı ve önbellek token'ları, alt ajanlar, model ve bağlamın ne kadar dolu olduğu. Claude Code, Codex ve OpenCode'un kendi kayıtlarından okunur.
 - **Konuşmayı çatalla.** `⇧⌘K` bir Claude Code konuşmasının kopyasını aynı ya da başka bir hesapta yanında açar; asıl konuşma sürerken başka bir yol dene.
 - **Limitler tek bakışta.** Her hesabın 5 saatlik ve haftalık limiti, canlı: kenar çubuğunda, durum çubuğunda ve Kullanım sayfasında; sıfırlanma zamanları ve bu Mac'te harcanan token'larla. Başlamadan önce limiti boş olan hesabı seç.
 - **Oturum kasası.** Tüm hesapların tüm sohbetleri tek, aranabilir bir listede (başlık, istem, klasör). Oku, sonra **Devam et**, **Bölünmüş panelde devam et**, **Kopyasını başlat** ya da Markdown olarak dışa aktar.
@@ -201,6 +210,11 @@ Bilgisayardan kalktığında da sana ulaşırlar: bir ajan işini bitirince ya d
 - **macOS, Linux ve Windows.** Linux (AppImage, deb) ve Windows sürümleri önizleme: kısayollar orada Ctrl+Shift'e geçer, güncellemeler kurulmaz, haber verilir.
 - **Altı sade grupta ayarlar:** Genel, Görünüm, Terminal, Ajanlar, Bildirimler, Sistem.
 - **Türkçe ve İngilizce**; sisteminin diline uyar ya da elle seçersin.
+
+<p align="center">
+  <img src="docs/screenshots/agents-tr.png" alt="Claude Code, Codex, Gemini CLI ve OpenCode tek sekmede yan yana çalışıyor">
+  <br><sub>Tek sekmede dört ajan: Claude Code, Codex, Gemini CLI (izin bekliyor) ve OpenCode</sub>
+</p>
 
 <table>
   <tr>
@@ -230,7 +244,7 @@ Bilgisayardan kalktığında da sana ulaşırlar: bir ajan işini bitirince ya d
 
 Bundan sonra UzTerm kendini günceller: yeni sürüm çıkınca arka planda iner ve kenar çubuğunun altında **Yeniden başlat ve güncelle** düğmesi belirir. Otomatik indirmeyi **Ayarlar → Sistem**'den kapatabilirsin.
 
-UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bulur. Ajan çalıştırmak için [Claude Code](https://docs.anthropic.com/en/docs/claude-code) ve/veya [Codex CLI](https://github.com/openai/codex) kurulu olmalı. Onlar olmadan da UzTerm, oturumlarını kaybetmeyen normal bir terminaldir.
+UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bulur. Ajan çalıştırmak için [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex CLI](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli) ya da [OpenCode](https://opencode.ai)'dan en az biri kurulu olmalı. Onlar olmadan da UzTerm, oturumlarını kaybetmeyen normal bir terminaldir.
 
 ### Linux ve Windows (önizleme)
 
@@ -266,12 +280,12 @@ Linux ve Windows'ta: ⌘ → Ctrl+Shift, ⇧⌘ → Ctrl+Alt+Shift; sekme numara
 - Daemon her oturumun çıktısını diske yazar. Bilgisayar yeniden başladıktan sonra oturumlar çıktılarıyla geri gelir; çalışan ajanlar sahip oldukları sohbet kimliğiyle `--resume` ile yeniden başlatılır.
 - Ajanlar süreç adından tanınır; sohbet kimliği ve çalışıyor/bekliyor durumu Claude Code'un kendi oturum kaydından okunur. Kabuğuna hiçbir şey eklenmez.
 - `⌘Q` ile çıkınca oturumların arka planda çalışmaya devam eder. Hepsini durdurmak için **Ayarlar → Sistem → Tüm oturumları durdur ve çık**.
-- Ajan araçları, UzTerm'in kendi programının çalıştırdığı küçük bir MCP sunucusudur. UzTerm onu her Claude Code hesabına (`claude mcp add -s user uzterm`) ve her Codex klasörüne (`config.toml` içinde `[mcp_servers.uzterm]`) kaydeder. Hangi panelde çalıştığını üst süreçlerinden bulur ve her isteği uygulamaya yalnızca senin açabildiğin bir soket üzerinden iletir. UzTerm dışında başlatılırsa hiç araç sunmaz.
+- Ajan araçları, UzTerm'in kendi programının çalıştırdığı küçük bir MCP sunucusudur. UzTerm onu her Claude Code hesabına (`claude mcp add -s user uzterm`) her Codex klasörüne (`config.toml` içinde `[mcp_servers.uzterm]`), Gemini CLI'a (`~/.gemini/settings.json` içinde `mcpServers`) ve OpenCode'a (`~/.config/opencode/opencode.json` içinde `mcp`) kaydeder. Gemini CLI onu yalnızca güvendiğin klasörlerde başlatır. Hangi panelde çalıştığını üst süreçlerinden bulur ve her isteği uygulamaya yalnızca senin açabildiğin bir soket üzerinden iletir. UzTerm dışında başlatılırsa hiç araç sunmaz.
 - UzTerm'in sakladığı her şey `~/.uzterm` klasöründedir.
 
 ## Gizlilik
 
-Hesap yok, telemetri yok, analitik yok. UzTerm kendi başına iki tür istek yapar, Telegram'ı açarsan bir üçüncüsü. Biri güncelleme denetimidir: birkaç saatte bir GitHub'a en son UzTerm sürümünü sorar, senin ya da Mac'in hakkında hiçbir şey göndermez. Diğeri Claude hesaplarının limit sorgusudur: doğrudan Mac'inden Anthropic'e, o hesabın kendi girişiyle gider. Giriş bilgisi macOS anahtar zincirinden okunur, hiçbir yerde saklanmaz ve başka hiçbir yere gönderilmez. Codex limitleri yerel oturum dosyalarından okunur. Sohbetlerin Claude Code ve Codex'in tuttuğu yerde kalır, kasa onları yalnızca okur. Bir konuşmayı başka bir hesaba taşımak ya da orada çatallamak, dosyasını Mac'indeki iki hesap klasörü arasında kopyalar.
+Hesap yok, telemetri yok, analitik yok. UzTerm kendi başına iki tür istek yapar, Telegram'ı açarsan bir üçüncüsü. Biri güncelleme denetimidir: birkaç saatte bir GitHub'a en son UzTerm sürümünü sorar, senin ya da Mac'in hakkında hiçbir şey göndermez. Diğeri Claude hesaplarının limit sorgusudur: doğrudan Mac'inden Anthropic'e, o hesabın kendi girişiyle gider. Giriş bilgisi macOS anahtar zincirinden okunur, hiçbir yerde saklanmaz ve başka hiçbir yere gönderilmez. Codex limitleri yerel oturum dosyalarından okunur. Sohbetlerin her ajanın tuttuğu yerde kalır, UzTerm onları yalnızca okur. Bir konuşmayı başka bir hesaba taşımak ya da orada çatallamak, dosyasını Mac'indeki iki hesap klasörü arasında kopyalar.
 
 **Ajan araçları** bilgisayarından hiç çıkmaz: ajanlar UzTerm'le yalnızca senin kullanıcının açabildiği yerel bir soket üzerinden konuşur.
 
@@ -296,4 +310,4 @@ npm run dist:win   # kurulum dosyası (Windows'ta)
 
 [MIT](LICENSE) © [Uzmoon](https://uzmoon.com)
 
-UzTerm bağımsız bir projedir; Anthropic ya da OpenAI ile bağlantısı yoktur. Claude, Claude Code, ChatGPT ve Codex sahiplerinin ticari markalarıdır.
+UzTerm bağımsız bir projedir; Anthropic, OpenAI, Google ya da OpenCode projesiyle bağlantısı yoktur. Claude, Claude Code, ChatGPT, Codex, Gemini ve OpenCode sahiplerinin ticari markalarıdır.
