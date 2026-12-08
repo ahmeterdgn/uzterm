@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import * as pty from 'node-pty'
 import { Terminal } from '@xterm/headless'
 import { SerializeAddon } from '@xterm/addon-serialize'
@@ -47,6 +48,27 @@ export function cleanEnv(base: NodeJS.ProcessEnv): Record<string, string> {
   return env
 }
 
+/** The user's shell: $SHELL on macOS and Linux, PowerShell on Windows. */
+export function defaultShell(): string {
+  if (process.platform === 'win32') {
+    const sys = process.env.SystemRoot || 'C:\\Windows'
+    const pwsh = [process.env.ProgramFiles, process.env.LOCALAPPDATA && `${process.env.LOCALAPPDATA}\\Microsoft\\WindowsApps`]
+      .filter(Boolean)
+      .map((d) => (d!.endsWith('WindowsApps') ? `${d}\\pwsh.exe` : `${d}\\PowerShell\\7\\pwsh.exe`))
+      .find((f) => fs.existsSync(f))
+    return pwsh || `${sys}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
+  }
+  return process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash')
+}
+
+/** A login shell where that means something (zsh, bash, fish…); PowerShell and cmd take no such flag. */
+export function shellArgs(shell: string): string[] {
+  const name = shell.split(/[\\/]/).pop()!.toLowerCase()
+  if (/^(pwsh|powershell)(\.exe)?$/.test(name)) return ['-NoLogo']
+  if (/^cmd(\.exe)?$/.test(name)) return []
+  return ['-l']
+}
+
 export interface SessionHooks {
   onData(s: Session, data: string): void
   onExit(s: Session, code: number): void
@@ -94,7 +116,7 @@ export class Session {
       if (banner) this.term.write(`\x1b[2m${banner}\x1b[0m\r\n`)
     }
 
-    const shell = opts.shell || process.env.SHELL || '/bin/zsh'
+    const shell = opts.shell || defaultShell()
     const env = {
       ...cleanEnv(process.env),
       ...(opts.env || {}),
@@ -105,7 +127,7 @@ export class Session {
       UZTERM_SESSION: opts.id
     }
 
-    this.proc = pty.spawn(shell, ['-l'], {
+    this.proc = pty.spawn(shell, shellArgs(shell), {
       name: 'xterm-256color',
       cols,
       rows,
@@ -215,7 +237,8 @@ export class Session {
 
   kill(signal = 'SIGHUP'): void {
     try {
-      this.proc.kill(signal)
+      // Windows (ConPTY) takes no signal names.
+      this.proc.kill(process.platform === 'win32' ? undefined : signal)
     } catch {
       /* already exited */
     }

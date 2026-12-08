@@ -28,9 +28,17 @@ linux:
   target: [AppImage, deb]
   category: Development
   icon: build/icon.png
+  maintainer: Uzmoon <hello@uzmoon.com>
+  artifactName: UzTerm-${arch}.${ext}
 win:
-  target: [nsis]
+  target:
+    - target: nsis
+      arch: [x64]
   icon: build/icon.png
+  artifactName: UzTerm-Setup-${arch}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
 npmRebuild: false
 afterPack: scripts/adhoc-sign.cjs
 publish: null

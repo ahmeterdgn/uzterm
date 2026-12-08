@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FolderOpen, FolderPlus, Power, RotateCw, ScrollText, Settings as Cog, X } from 'lucide-react'
+import { FolderOpen, FolderPlus, Power, RotateCw, ScrollText, Send, Settings as Cog, X } from 'lucide-react'
 import type { DaemonStatus, Settings } from '@shared/types'
 import { uz } from '../api'
 import { updateSettings, useApp } from '../store/app'
@@ -30,6 +30,73 @@ function Row({ label, children, hint }: { label: string; children: React.ReactNo
       </div>
       <div className="set-control">{children}</div>
     </div>
+  )
+}
+
+function TelegramCard() {
+  const s = useApp((st) => st.settings)
+  const tg = useApp((st) => st.telegram)
+  const [token, setToken] = useState(s.telegramToken)
+  const [sent, setSent] = useState<boolean | null>(null)
+  useEffect(() => setToken(s.telegramToken), [s.telegramToken])
+  const status =
+    tg.status === 'linked'
+      ? t('tg.set.linked', { chat: s.telegramChatName || String(s.telegramChat), bot: tg.bot || '' })
+      : tg.status === 'pairing'
+        ? t('tg.set.pairing', { bot: tg.bot || '' })
+        : tg.status === 'connecting'
+          ? t('tg.set.connecting')
+          : tg.status === 'error'
+            ? t('tg.set.error', { e: tg.error || '' })
+            : ''
+  return (
+    <section className="set-card">
+      <h3>
+        <Send size={14} /> Telegram
+      </h3>
+      <Toggle k="telegramOn" label={t('tg.set.on')} />
+      <p className="muted small">{t('tg.set.hint')}</p>
+      {s.telegramOn && (
+        <>
+          <Row label={t('tg.set.token')} hint={t('tg.set.tokenHint')}>
+            <input
+              className="input mono"
+              type="password"
+              value={token}
+              placeholder="123456:ABC-…"
+              spellCheck={false}
+              onChange={(e) => setToken(e.target.value)}
+              onBlur={() => token.trim() !== s.telegramToken && void updateSettings({ telegramToken: token.trim(), telegramChat: 0, telegramChatName: '' })}
+            />
+          </Row>
+          {status && <p className={`tg-status ${tg.status}`}>{status}</p>}
+          {tg.status === 'pairing' && tg.code && (
+            <div className="tg-code">
+              <span>{t('tg.set.sendCode', { bot: tg.bot || 'bot' })}</span>
+              <b className="mono">{tg.code}</b>
+            </div>
+          )}
+          {tg.status === 'linked' && (
+            <div className="tg-actions">
+              <button
+                className="btn ghost small"
+                onClick={async () => setSent(await uz.telegram.send({ text: t('tg.set.testText') }))}
+              >
+                {t('tg.set.test')}
+              </button>
+              <button className="btn ghost small" onClick={() => void updateSettings({ telegramChat: 0, telegramChatName: '' })}>
+                {t('tg.set.unlink')}
+              </button>
+              {sent !== null && <span className="muted small">{sent ? '✓' : t('tg.set.testFailed')}</span>}
+            </div>
+          )}
+          <Toggle k="telegramAway" label={t('tg.set.away')} />
+          <Toggle k="telegramScreen" label={t('tg.set.screen')} />
+          <Toggle k="telegramControl" label={t('tg.set.control')} />
+          <p className="muted small">{t('tg.set.privacy')}</p>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -153,6 +220,8 @@ export function SettingsView() {
             </>
           )}
         </section>
+
+        <TelegramCard />
 
         <UpdatesCard />
 

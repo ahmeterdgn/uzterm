@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Cpu, Feather, FolderOpen, Hash } from 'lucide-react'
 import { uz } from '../api'
 import { activePaneId, paneMeta, paneProfile, setView, useApp } from '../store/app'
-import { bytesKiB, tildify } from '../lib/format'
+import { bytesKiB, tildify, tokens } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
-import { AccountChip, paneStatus, StatusDot, statusText, windowLabel } from './bits'
+import { AccountChip, paneStatus, spendDetails, spendLabel, StatusDot, statusText, windowLabel } from './bits'
 
 export function StatusBar() {
   useLang()
@@ -14,6 +14,7 @@ export function StatusBar() {
   const profile = useApp((s) => (paneId ? paneProfile(paneId, s) : undefined))
   const usage = useApp((s) => s.usage.find((u) => u.profileId === profile?.id))
   const home = useApp((s) => s.home)
+  const spend = useApp((s) => (paneId ? s.spend[paneMeta(paneId, s)?.agent?.sessionId || ''] : undefined))
   const [flash, setFlash] = useState<string | null>(null)
   if (!paneId) return <footer className="statusbar" />
 
@@ -63,6 +64,13 @@ export function StatusBar() {
             <Feather size={12} />
             {t('status.relax')}
           </button>
+        )}
+        {spend && spend.replies > 0 && (
+          <span className="sb-spend" title={spendDetails(spend)}>
+            {t('spend.status')}: {spendLabel(spend)}
+            {spend.cost !== undefined && ` · ${tokens(spend.tokens)}`}
+            {spend.context ? ` · ctx ${tokens(spend.context)}` : ''}
+          </span>
         )}
         {usage?.state === 'ok' && usage.windows.length > 0 && (
           <button className="sb-link" onClick={() => setView('usage')}>

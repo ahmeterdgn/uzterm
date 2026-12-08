@@ -25,7 +25,16 @@ const api = {
     onExit: (cb: (id: string, code: number) => void) => on('pty:exit', cb)
   },
   agent: {
-    handoff: (kind: string, sessionId: string, from: string, to: string) => invoke('agent:handoff', kind, sessionId, from, to)
+    handoff: (kind: string, sessionId: string, from: string, to: string) => invoke('agent:handoff', kind, sessionId, from, to),
+    spend: (list: { kind: string; sessionId: string; home?: string }[]) => invoke('agent:spend', list)
+  },
+  telegram: {
+    state: () => invoke('telegram:state'),
+    ready: () => invoke('telegram:ready'),
+    reply: (id: number, out: unknown) => invoke('telegram:reply', id, out),
+    send: (out: unknown) => invoke('telegram:send', out),
+    onAsk: (cb: (id: number, req: unknown) => void) => on('telegram:ask', cb),
+    onState: (cb: (s: unknown) => void) => on<[unknown]>('telegram:state', cb)
   },
   daemon: {
     status: () => invoke('daemon:status'),
@@ -37,7 +46,8 @@ const api = {
     save: (ws: unknown) => ipcRenderer.send('ws:save', ws)
   },
   settings: {
-    set: (patch: unknown) => invoke('settings:set', patch)
+    set: (patch: unknown) => invoke('settings:set', patch),
+    onChanged: (cb: (s: unknown) => void) => on<[unknown]>('settings:changed', cb)
   },
   profiles: {
     save: (list: unknown) => invoke('profiles:save', list),

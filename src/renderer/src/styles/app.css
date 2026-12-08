@@ -770,7 +770,18 @@ body.side-dragging .side-row:hover .side-row-x {
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  /* Scrolling a tab into view keeps it clear of the faded edges and the + button. */
+  scroll-padding-inline: 28px 40px;
   height: 100%;
+}
+.tabs.more-left {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px);
+}
+.tabs.more-right {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent calc(100% - 30px), #000 calc(100% - 30px));
+}
+.tabs.more-left.more-right {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 64px), transparent calc(100% - 30px), #000 calc(100% - 30px));
 }
 .tabs::-webkit-scrollbar {
   display: none;
@@ -782,10 +793,10 @@ body.side-dragging .side-row:hover .side-row-x {
   align-items: center;
   gap: 7px;
   height: 30px;
-  min-width: 90px;
-  max-width: 220px;
+  min-width: 72px;
+  max-width: 200px;
   flex: 0 1 auto;
-  padding: 0 8px 0 12px;
+  padding: 0 12px 0 14px;
   border-radius: 8px;
   color: var(--muted);
   border: 1px solid transparent;
@@ -853,26 +864,37 @@ body.side-dragging .side-row:hover .side-row-x {
   outline-offset: 1px;
   color: var(--accent);
 }
-.tab-key {
-  font-size: 10px;
-  color: var(--faint);
-  display: none;
-}
-.tab:hover .tab-key {
-  display: inline;
-}
 .tab-x {
+  /* Like Safari: the close button takes the status dot's place while hovered, so it needs no room of its own. */
+  position: absolute;
+  left: 8px;
+  width: 20px;
+  height: 20px;
   opacity: 0;
+  pointer-events: none;
 }
-.tab:hover .tab-x,
-.tab.active .tab-x {
+.tab:hover .tab-x {
   opacity: 1;
+  pointer-events: auto;
 }
-.tab:hover .tab-key + .tab-x {
-  margin-left: -2px;
+.tab:hover > .dot {
+  visibility: hidden;
+}
+.tab-count:hover ~ .tab-x {
+  opacity: 0;
 }
 .new-tab {
   flex: none;
+  /* Stays at the end of the bar even when the tabs scroll. */
+  position: sticky;
+  right: 0;
+}
+.tabs.more-right .new-tab {
+  background: var(--bg);
+  box-shadow: -4px 0 0 var(--bg);
+}
+.tabs.more-right .new-tab:hover {
+  box-shadow: -4px 0 0 var(--bg), inset 0 0 0 24px var(--hover);
 }
 .titlebar-right {
   display: flex;
@@ -1080,6 +1102,16 @@ body.side-dragging .side-row:hover .side-row-x {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.pane-header-spend {
+  flex: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--hover);
+  cursor: default;
+}
 .pane-header-actions {
   display: flex;
   opacity: 0;
@@ -1166,6 +1198,10 @@ body.side-dragging .side-row:hover .side-row-x {
 }
 .sb-link.warn {
   color: var(--warn);
+}
+.sb-spend {
+  font-variant-numeric: tabular-nums;
+  cursor: default;
 }
 .sb-res {
   display: inline-flex;
@@ -2533,6 +2569,40 @@ body.side-dragging .side-row:hover .side-row-x {
 .set-control input[type='range'] {
   flex: 1;
   accent-color: var(--accent);
+}
+.tg-status {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.tg-status.linked {
+  color: var(--green, #4ade80);
+}
+.tg-status.error {
+  color: var(--red, #f87171);
+}
+.tg-code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--hover);
+  margin-bottom: 8px;
+}
+.tg-code b {
+  font-size: 20px;
+  letter-spacing: 3px;
+  color: var(--text);
+}
+.tg-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.set-card h3 svg {
+  vertical-align: -2px;
 }
 .set-val {
   width: 44px;

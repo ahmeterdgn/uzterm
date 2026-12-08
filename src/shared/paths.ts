@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -11,6 +12,8 @@ export const paths = {
     return uztermHome()
   },
   get socket() {
+    // Windows has no Unix sockets in the file system: a named pipe per UzTerm home.
+    if (process.platform === 'win32') return `\\\\.\\pipe\\uzterm-${createHash('sha1').update(uztermHome()).digest('hex').slice(0, 12)}`
     return join(uztermHome(), 'daemon.sock')
   },
   get pidFile() {

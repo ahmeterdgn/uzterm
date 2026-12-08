@@ -79,7 +79,12 @@ export class Updater extends EventEmitter {
 
   constructor(private readonly auto: () => boolean) {
     super()
-    this.state = { phase: this.bundle() ? 'idle' : 'off', current: app.getVersion() }
+    this.state = { phase: this.bundle() || this.manualOnly() ? 'idle' : 'off', current: app.getVersion() }
+  }
+
+  /** Windows and Linux: new versions are found and announced; downloading opens the release page. */
+  manualOnly(): boolean {
+    return app.isPackaged && process.platform !== 'darwin'
   }
 
   /** The .app being run, when it can replace itself (the packaged macOS app). */
@@ -141,14 +146,14 @@ export class Updater extends EventEmitter {
       if (!release) throw new Error('GitHub: no release')
       const asset = assetFor(release.assets, process.arch)
       const checkedAt = Date.now()
-      if (!asset || !isNewer(release.version, app.getVersion())) {
+      if ((!asset && !this.manualOnly()) || !isNewer(release.version, app.getVersion())) {
         this.set({ phase: 'latest', version: undefined, checkedAt })
         return this.state
       }
       this.release = release
       this.asset = asset
-      this.set({ phase: 'available', version: release.version, notesUrl: release.page, checkedAt })
-      if (this.auto() || manual) void this.download()
+      this.set({ phase: 'available', version: release.version, notesUrl: release.page, checkedAt, manual: this.manualOnly() || undefined })
+      if (!this.manualOnly() && (this.auto() || manual)) void this.download()
     } catch (e) {
       // Offline or rate limited: try again later without making noise, unless asked.
       this.set(manual ? { phase: 'error', error: message(e) } : { phase: 'idle' })
@@ -167,6 +172,10 @@ export class Updater extends EventEmitter {
   }
 
   async download(): Promise<void> {
+    if (this.manualOnly()) {
+      if (this.release?.page) void shell.openExternal(this.release.page)
+      return
+    }
     const { asset, release } = this
     if (!asset || !release || this.busy) return
     this.busy = true

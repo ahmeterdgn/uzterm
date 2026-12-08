@@ -25,6 +25,8 @@ import { t, useLang } from '../lib/i18n'
 import { isAppShortcut } from '../lib/keys'
 import { FindBar } from './FindBar'
 
+const IS_MAC = /Mac/.test(navigator.platform)
+
 interface Props {
   paneId: string
   visible: boolean
@@ -123,6 +125,8 @@ export function TerminalPane({ paneId, visible, active }: Props) {
         input('\x1b\r') // newline inside Claude Code / Codex prompts
         return false
       }
+      // Windows and Linux: app shortcuts are Ctrl+Shift(+Alt)+key; the menu handles them, the terminal must not see them.
+      if (!IS_MAC && e.ctrlKey && e.shiftKey && !e.metaKey && e.key.length === 1) return false
       if (e.metaKey && !e.altKey && !e.ctrlKey) {
         if (e.key === 'Backspace') input('\x15')
         else if (e.key === 'ArrowLeft') input('\x01')
@@ -150,7 +154,7 @@ export function TerminalPane({ paneId, visible, active }: Props) {
         if (paths.length) {
           ev.preventDefault()
           ev.stopImmediatePropagation()
-          term.paste(paths.map(escapePath).join(' ') + ' ')
+          term.paste(paths.map((p) => escapePath(p)).join(' ') + ' ')
           return
         }
         const text = dt.getData('text/plain')
@@ -327,7 +331,7 @@ export function TerminalPane({ paneId, visible, active }: Props) {
     const h = handle.current
     if (!paths.length || !h || !sessionId) return
     focusPane(paneId)
-    h.term.paste(paths.map(escapePath).join(' ') + ' ')
+    h.term.paste(paths.map((p) => escapePath(p)).join(' ') + ' ')
     h.term.focus()
   }
 

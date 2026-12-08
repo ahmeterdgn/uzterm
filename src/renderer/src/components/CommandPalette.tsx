@@ -5,7 +5,7 @@ import { uz } from '../api'
 import { activePaneId, applyLayout, forkConversation, paneMeta, switchAccount, switchTargets, closeOverlay, toggleZoomPane, paneToTab, splitTabApart, focusPane, openOverlay, openTab, paneCwd, paneProfile, paneTitle, setView, splitPane, updateSettings, useApp } from '../store/app'
 import { resumeLaunch } from '../lib/launch'
 import { ago, baseName } from '../lib/format'
-import { t, useLang } from '../lib/i18n'
+import { t, useLang, kbd } from '../lib/i18n'
 import { paneStatus, StatusDot } from './bits'
 
 interface Item {
@@ -189,7 +189,7 @@ export function CommandPalette() {
                   <span className="pal-icon">{it.icon}</span>
                   <span className="pal-label">{it.label}</span>
                   {it.hint && <span className="pal-hint">{it.hint}</span>}
-                  {it.keys && <kbd className="kbd">{it.keys}</kbd>}
+                  {it.keys && kbd(it.keys) && <kbd className="kbd">{kbd(it.keys)}</kbd>}
                 </div>
               </div>
             )

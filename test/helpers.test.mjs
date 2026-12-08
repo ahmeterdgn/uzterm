@@ -201,3 +201,186 @@ test('handoff finds a Codex rollout by id', async () => {
   assert.equal(dst, join(root, 'b', 'sessions', '2026', '12', '08', 'rollout-2026-12-08T10-00-00-0199-aaaa.jsonl'))
   fs.rmSync(root, { recursive: true, force: true })
 })
+
+test('reply cost follows the model price, cache writes, reads and fast mode', async () => {
+  const { replyCost, priceOf } = await import('../src/shared/pricing.ts')
+  assert.equal(priceOf('claude-opus-5-5[1m]').input, 4)
+  assert.equal(priceOf('claude-opus-5').input, 5)
+  assert.equal(priceOf('claude-sonnet-4-6').input, 3)
+  assert.equal(priceOf('gpt-5'), null)
+  const u = { input_tokens: 1e6, output_tokens: 1e6, cache_read_input_tokens: 1e6, cache_creation_input_tokens: 2e6, cache_creation: { ephemeral_1h_input_tokens: 1e6, ephemeral_5m_input_tokens: 1e6 } }
+  // 4 + 20 + 0.2 + 4×1.25 + 4×2
+  assert.equal(Math.round(replyCost('claude-opus-5-5', u) * 100) / 100, 37.2)
+  assert.equal(Math.round(replyCost('claude-opus-5-5', { ...u, speed: 'fast' }) * 100) / 100, 74.4)
+  // No breakdown: all cache writes count as 5-minute ones.
+  assert.equal(replyCost('claude-haiku-4-5', { cache_creation_input_tokens: 1e6 }), 1.25)
+})
+
+test('spend counts each Claude reply once, adds subagents and reads only new lines', async () => {
+  const { spendOf } = await import('../src/main/spend.ts')
+  const home = fs.mkdtempSync(join(tmpdir(), 'uz-spend-'))
+  const dir = join(home, 'projects', '-x')
+  fs.mkdirSync(join(dir, 'sid-1', 'subagents'), { recursive: true })
+  const reply = (id, model, out, extra = {}) =>
+    JSON.stringify({ type: 'assistant', ...extra, message: { id, model, usage: { input_tokens: 10, output_tokens: out, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 } } }) + '\n'
+  const main = join(dir, 'sid-1.jsonl')
+  // The same reply written once per content block.
+  fs.writeFileSync(main, reply('m1', 'claude-opus-5-5', 100) + reply('m1', 'claude-opus-5-5', 100) + '{"type":"user","message":{}}\n')
+  fs.writeFileSync(join(dir, 'sid-1', 'subagents', 'agent-a.jsonl'), reply('s1', 'claude-haiku-5-5', 50, { isSidechain: true }))
+  let s = await spendOf('claude', home, 'sid-1')
+  assert.equal(s.replies, 2)
+  assert.equal(s.subagents, 1)
+  assert.equal(s.output, 150)
+  assert.equal(s.tokens, 20 + 150)
+  assert.equal(s.context, 1010)
+  assert.equal(s.model, 'claude-opus-5-5')
+  assert.ok(s.cost > 0)
+  fs.appendFileSync(main, reply('m2', 'claude-opus-5-5', 7))
+  s = await spendOf('claude', home, 'sid-1')
+  assert.equal(s.replies, 3)
+  assert.equal(s.output, 157)
+  assert.equal(await spendOf('claude', home, 'missing'), null)
+  assert.equal(await spendOf('claude', home, '../etc'), null)
+})
+
+test('spend reads Codex totals from its token counts', async () => {
+  const { spendOf } = await import('../src/main/spend.ts')
+  const home = fs.mkdtempSync(join(tmpdir(), 'uz-spend-'))
+  const dir = join(home, 'sessions', '2026', '12', '08')
+  fs.mkdirSync(dir, { recursive: true })
+  const tc = (total, last) => JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: total, last_token_usage: last } } }) + '\n'
+  fs.writeFileSync(
+    join(dir, 'rollout-2026-12-08T10-00-00-cx-9.jsonl'),
+    JSON.stringify({ type: 'turn_context', payload: { model: 'gpt-5-codex' } }) + '\n' +
+      tc({ input_tokens: 100, cached_input_tokens: 40, output_tokens: 10 }, { input_tokens: 100 }) +
+      tc({ input_tokens: 300, cached_input_tokens: 200, output_tokens: 30 }, { input_tokens: 200 })
+  )
+  const s = await spendOf('codex', home, 'cx-9')
+  assert.equal(s.tokens, 100 + 30)
+  assert.equal(s.cacheRead, 200)
+  assert.equal(s.context, 200)
+  assert.equal(s.replies, 2)
+  assert.equal(s.cost, undefined)
+  assert.equal(s.model, 'gpt-5-codex')
+})
+
+test('telegram pairs one chat by code, ignores others, routes replies and buttons', async () => {
+  const http = await import('node:http')
+  const { Telegram } = await import('../src/main/telegram.ts')
+  const calls = []
+  const queue = []
+  let waiting = null
+  let nextId = 100
+  const server = http.createServer((req, res) => {
+    let body = ''
+    req.on('data', (c) => (body += c))
+    req.on('end', () => {
+      const method = req.url.split('/').pop()
+      const j = body ? JSON.parse(body) : {}
+      calls.push({ method, j })
+      const ok = (result) => res.end(JSON.stringify({ ok: true, result }))
+      if (method === 'getMe') return ok({ username: 'uz_test_bot' })
+      if (method === 'sendMessage') return ok({ message_id: ++nextId })
+      if (method === 'answerCallbackQuery') return ok(true)
+      if (method === 'getUpdates') {
+        if (queue.length) return ok(queue.splice(0))
+        waiting = () => ok(queue.splice(0))
+        setTimeout(() => waiting && (waiting = null, ok([])), 300)
+        return
+      }
+      ok(null)
+    })
+  })
+  await new Promise((r) => server.listen(0, r))
+  process.env.UZTERM_TELEGRAM_API = `http://127.0.0.1:${server.address().port}`
+  let settings = { telegramOn: true, telegramToken: 'T', telegramChat: 0, telegramChatName: '' }
+  const asked = []
+  const tg = new Telegram({
+    settings: () => settings,
+    save: (p) => (settings = { ...settings, ...p }),
+    ask: async (req) => {
+      asked.push(req)
+      return req.kind === 'command' ? { text: 'about pane', paneId: 'pane-A', buttons: [[{ label: '1', key: '1', paneId: 'pane-A' }]] } : { text: 'ok', toast: 'done' }
+    },
+    state: () => {},
+    text: { paired: 'paired!', notPaired: 'not paired' }
+  })
+  const push = (u) => {
+    queue.push(u)
+    const w = waiting
+    waiting = null
+    w?.()
+  }
+  const until = async (fn) => {
+    for (let i = 0; i < 100 && !fn(); i++) await new Promise((r) => setTimeout(r, 20))
+    assert.ok(fn())
+  }
+  try {
+    tg.apply()
+    await until(() => tg.state.status === 'pairing')
+    const code = tg.state.code
+    push({ update_id: 1, message: { message_id: 1, chat: { id: 7, type: 'private', first_name: 'Eve' }, text: '000000' } })
+    await until(() => calls.some((c) => c.method === 'sendMessage' && c.j.text === 'not paired'))
+    push({ update_id: 2, message: { message_id: 2, chat: { id: 42, type: 'private', username: 'me' }, text: code } })
+    await until(() => settings.telegramChat === 42)
+    assert.equal(settings.telegramChatName, '@me')
+    assert.equal(tg.state.status, 'linked')
+    // Another chat is ignored once paired.
+    push({ update_id: 3, message: { message_id: 3, chat: { id: 7, type: 'private' }, text: '/list' } })
+    push({ update_id: 4, message: { message_id: 4, chat: { id: 42, type: 'private' }, text: '/list' } })
+    await until(() => asked.length === 1)
+    assert.deepEqual(asked[0], { kind: 'command', text: '/list' })
+    const answer = calls.filter((c) => c.method === 'sendMessage' && c.j.text === 'about pane').pop()
+    assert.equal(answer.j.chat_id, 42)
+    const data = answer.j.reply_markup.inline_keyboard[0][0].callback_data
+    assert.match(data, /^b:\w+:1$/)
+    // A reply to that message goes to its pane; a button press too.
+    const msgId = nextId
+    push({ update_id: 5, message: { message_id: 5, chat: { id: 42, type: 'private' }, text: 'yes do it', reply_to_message: { message_id: msgId } } })
+    await until(() => asked.length === 2)
+    assert.deepEqual(asked[1], { kind: 'input', paneId: 'pane-A', text: 'yes do it' })
+    push({ update_id: 6, callback_query: { id: 'q1', data, message: { message_id: msgId, chat: { id: 42, type: 'private' } } } })
+    await until(() => asked.length === 3)
+    assert.deepEqual(asked[2], { kind: 'button', paneId: 'pane-A', key: '1' })
+    await until(() => calls.some((c) => c.method === 'answerCallbackQuery' && c.j.text === 'done'))
+  } finally {
+    tg.stop()
+    server.closeAllConnections?.()
+    server.close()
+    delete process.env.UZTERM_TELEGRAM_API
+  }
+})
+
+test('shortcuts move to Ctrl+Shift on Windows and Linux, labels follow', async () => {
+  const { accelFor, keyLabel } = await import('../src/shared/keys.ts')
+  assert.equal(accelFor('CmdOrCtrl+D', true), 'CmdOrCtrl+D')
+  assert.equal(accelFor('CmdOrCtrl+D', false), 'Ctrl+Shift+D')
+  assert.equal(accelFor('CmdOrCtrl+Shift+D', false), 'Ctrl+Alt+Shift+D')
+  assert.equal(accelFor('CmdOrCtrl+Alt+2', false), undefined)
+  assert.equal(accelFor('CmdOrCtrl+,', false), 'Ctrl+,')
+  assert.equal(accelFor('CmdOrCtrl+=', false), 'Ctrl+=')
+  assert.equal(accelFor('F11', false), 'F11')
+  assert.equal(keyLabel('New tab ⌘T', true), 'New tab ⌘T')
+  assert.equal(keyLabel('New tab ⌘T', false), 'New tab Ctrl+Shift+T')
+  assert.equal(keyLabel('⇧⌘↩', false), 'Ctrl+Alt+Shift+Enter')
+  assert.equal(keyLabel('⌘1', false), 'Ctrl+1')
+  assert.equal(keyLabel('⌥⌘2', false), '')
+  assert.equal(keyLabel('Drag the lines; ⌘D / ⇧⌘D split one more.', false), 'Drag the lines; Ctrl+Shift+D / Ctrl+Alt+Shift+D split one more.')
+})
+
+test('quoting for PowerShell and dropped paths on Windows', () => {
+  assert.equal(shellQuote("it's", true), "'it''s'")
+  assert.equal(shellQuote("it's", false), "'it'\\''s'")
+  assert.equal(escapePath('C:\\Users\\me\\My Pics\\a.png', true), '"C:\\Users\\me\\My Pics\\a.png"')
+  assert.equal(escapePath('C:\\x\\a.png', true), 'C:\\x\\a.png')
+})
+
+test('agents are recognized from Windows command lines', async () => {
+  const { agentKindOf, programName } = await import('../src/daemon/watch.ts')
+  assert.equal(agentKindOf('"C:\\Users\\me\\.local\\bin\\claude.exe" --resume abc'), 'claude')
+  assert.equal(agentKindOf('C:\\nvm\\node.exe C:\\nvm\\node_modules\\@anthropic-ai\\claude-code\\cli.js'), 'claude')
+  assert.equal(agentKindOf('"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js"'), 'codex')
+  assert.equal(agentKindOf('powershell.exe -NoLogo'), null)
+  assert.equal(programName('"C:\\Program Files\\Git\\bin\\git.exe" status'), 'git')
+  assert.equal(agentKindOf('/Users/me/.local/share/claude/versions/2.1.339 --resume x'), 'claude')
+})

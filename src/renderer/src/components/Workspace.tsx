@@ -5,13 +5,13 @@ import { closePane, focusPane, openOverlay, paneMeta, paneProfile, paneTitle, pa
 import { terms } from '../lib/terms'
 import { paneIds, setSizes } from '../lib/layout'
 import { baseName } from '../lib/format'
-import { t, useLang } from '../lib/i18n'
+import { t, useLang, kbd } from '../lib/i18n'
 import { TerminalPane } from './TerminalPane'
 import { Scene } from './Scene'
 import { effectiveTheme, sceneFor } from '../lib/themes'
 import { endPaneDrag, startPaneDrag, usePaneDrag, zoneIn } from '../lib/paneDrag'
 import { InlineEdit } from './InlineEdit'
-import { paneStatus, StatusDot } from './bits'
+import { paneStatus, spendDetails, spendLabel, StatusDot } from './bits'
 
 const zoneAt = (e: React.DragEvent): DropZone => zoneIn((e.currentTarget as HTMLElement).getBoundingClientRect(), e.clientX, e.clientY)
 
@@ -109,6 +109,7 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
   const [editing, setEditing] = useState(false)
   const cwdName = baseName(meta?.agent?.cwd || meta?.cwd, home)
   const canSwitch = !!meta?.alive && !!meta.agent?.sessionId
+  const spend = useApp((s) => (meta?.agent?.sessionId ? s.spend[meta.agent.sessionId] : undefined))
   const shared = useApp((s) => {
     const tab = tabOfPane(paneId, s)
     return !!tab && tab.root.type !== 'pane'
@@ -160,15 +161,20 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
       )}
       {cwdName !== title && <span className="pane-header-cwd">{cwdName}</span>}
       {cwdName === title && <span className="grow" />}
+      {spend && (spend.cost !== undefined ? spend.cost >= 0.01 : spend.tokens > 0) && (
+        <span className="pane-header-spend" title={spendDetails(spend)}>
+          {spendLabel(spend)}
+        </span>
+      )}
       {zoomed && (
-        <button className="icon-btn pane-unzoom" title={`${t('pane.unzoom')} ⇧⌘↩`} onMouseDown={(e) => e.stopPropagation()} onClick={() => toggleZoomPane(paneId)}>
+        <button className="icon-btn pane-unzoom" title={kbd(`${t('pane.unzoom')} ⇧⌘↩`)} onMouseDown={(e) => e.stopPropagation()} onClick={() => toggleZoomPane(paneId)}>
           <Minimize2 size={13} />
         </button>
       )}
       <span className="pane-header-actions">
         <button
           className="icon-btn"
-          title={`${t('find.open')} ⌘F`}
+          title={kbd(`${t('find.open')} ⌘F`)}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={() => {
             focusPane(paneId)
@@ -178,7 +184,7 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
           <Search size={13} />
         </button>
         {!zoomed && (
-          <button className="icon-btn" title={`${t('pane.zoom')} ⇧⌘↩`} onMouseDown={(e) => e.stopPropagation()} onClick={() => toggleZoomPane(paneId)}>
+          <button className="icon-btn" title={kbd(`${t('pane.zoom')} ⇧⌘↩`)} onMouseDown={(e) => e.stopPropagation()} onClick={() => toggleZoomPane(paneId)}>
             <Maximize2 size={13} />
           </button>
         )}
@@ -193,7 +199,7 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
           </button>
         )}
         {shared && (
-          <button className="icon-btn" title={`${t('pane.toTab')} ⇧⌘T`} onMouseDown={(e) => e.stopPropagation()} onClick={() => paneToTab(paneId)}>
+          <button className="icon-btn" title={kbd(`${t('pane.toTab')} ⇧⌘T`)} onMouseDown={(e) => e.stopPropagation()} onClick={() => paneToTab(paneId)}>
             <SquareArrowOutUpRight size={13} />
           </button>
         )}

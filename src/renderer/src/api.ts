@@ -2,12 +2,16 @@ import type { AttachReply, ListReply } from '@shared/protocol'
 import type {
   AccountUsage,
   AgentKind,
+  AgentSpend,
   CreateSessionOptions,
   DaemonStatus,
   Profile,
   RecentProject,
   SessionMeta,
   Settings,
+  TelegramOut,
+  TelegramRequest,
+  TelegramState,
   TranscriptEntry,
   UpdateState,
   VaultSession,
@@ -47,6 +51,18 @@ export interface Uz {
   agent: {
     /** Copies a conversation from one account's config dir to another's so that account can resume it. */
     handoff(kind: 'claude' | 'codex', sessionId: string, from: string, to: string): Promise<string>
+    /** What each conversation has used so far, keyed by its session id (null when its transcript is not found). */
+    spend(list: { kind: AgentKind; sessionId: string; home?: string }[]): Promise<Record<string, AgentSpend | null>>
+  }
+  telegram: {
+    state(): Promise<TelegramState>
+    /** The window is ready to carry out requests from the chat. */
+    ready(): Promise<void>
+    reply(id: number, out: TelegramOut): Promise<void>
+    /** Sends a message to the paired chat; false when it could not. */
+    send(out: TelegramOut): Promise<boolean>
+    onAsk(cb: (id: number, req: TelegramRequest) => void): Off
+    onState(cb: (s: TelegramState) => void): Off
   }
   daemon: {
     status(): Promise<DaemonStatus>
@@ -55,7 +71,11 @@ export interface Uz {
     onDisconnected(cb: () => void): Off
   }
   ws: { save(ws: Workspace): void }
-  settings: { set(patch: Partial<Settings>): Promise<{ settings: Settings; lang: 'tr' | 'en' }> }
+  settings: {
+    set(patch: Partial<Settings>): Promise<{ settings: Settings; lang: 'tr' | 'en' }>
+    /** The main process changed a setting itself (Telegram pairing). */
+    onChanged(cb: (s: Settings) => void): Off
+  }
   profiles: {
     save(list: Profile[]): Promise<Profile[]>
     detect(): Promise<Profile[]>

@@ -20,9 +20,14 @@ export class LineSplitter {
   }
 }
 
-/** Single-quote a string for POSIX shells. */
-export function shellQuote(s: string): string {
+/** True on Windows, in the main process and in the window alike. */
+const host = globalThis as { process?: { platform?: string }; navigator?: { platform?: string } }
+export const IS_WINDOWS = host.process?.platform ? host.process.platform === 'win32' : /^Win/.test(host.navigator?.platform || '')
+
+/** Quote a string for the shell: POSIX single quotes, or PowerShell's on Windows. */
+export function shellQuote(s: string, windows = IS_WINDOWS): string {
   if (/^[\w@%+=:,./-]+$/.test(s)) return s
+  if (windows) return `'${s.replace(/'/g, "''")}'`
   return `'${s.replace(/'/g, `'\\''`)}'`
 }
 
@@ -30,6 +35,8 @@ export function shellQuote(s: string): string {
  * Backslash-escape a path the way macOS Terminal does when a file is dropped
  * on it: what Claude Code, Codex and shells all expect from a drop or paste.
  */
-export function escapePath(s: string): string {
+export function escapePath(s: string, windows = IS_WINDOWS): string {
+  // Windows Terminal puts a dropped path with spaces in double quotes.
+  if (windows) return /[\s'"&()]/.test(s) ? `"${s}"` : s
   return s.replace(/[^\p{L}\p{N}_\-./,:@+=%]/gu, '\\$&')
 }

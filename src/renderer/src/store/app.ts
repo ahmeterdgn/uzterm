@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AccountUsage, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, UpdateState, VaultSession, Workspace, SidebarLayout, SideFolder, SavedPane, PaneNode } from '@shared/types'
+import type { AccountUsage, AgentSpend, TelegramState, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, UpdateState, VaultSession, Workspace, SidebarLayout, SideFolder, SavedPane, PaneNode } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import { uz } from '../api'
 import { setLang, t, type UiLang } from '../lib/i18n'
@@ -8,6 +8,7 @@ import { grid, paneIds, remove, split, uid, swap as swapPanes } from '../lib/lay
 import { baseName, clock } from '../lib/format'
 import { defaultHome, load, profileForHome, profileHome, resumeAgent, resumeLaunch, type LaunchSpec } from '../lib/launch'
 import { focusTerminal } from '../lib/terms'
+import { telegramAgentEvent, telegramReady } from '../lib/telegram'
 
 export type View = 'terminal' | 'vault' | 'usage' | 'accounts' | 'settings'
 
@@ -57,6 +58,9 @@ export interface AppState {
   usageLoading: boolean
   vault: VaultSession[]
   vaultReady: boolean
+  /** Tokens and API-price cost of each running conversation, by its session id. */
+  spend: Record<string, AgentSpend>
+  telegram: TelegramState
   windowFocused: boolean
   connected: boolean
   /** Bumped when the daemon reconnects so panes attach again. */
@@ -89,6 +93,8 @@ export const useApp = create<AppState>(() => ({
   usageLoading: false,
   vault: [],
   vaultReady: false,
+  spend: {},
+  telegram: { status: 'off' },
   windowFocused: true,
   connected: true,
   epoch: 0,
@@ -249,6 +255,8 @@ export async function boot(): Promise<void> {
 
   void refreshUsage()
   void refreshVault()
+  void uz.telegram.state().then((telegram) => set({ telegram }))
+  telegramReady()
 }
 
 // ---------------------------------------------------------------------------
@@ -1084,6 +1092,7 @@ function agentFinished(paneId: string, meta: SessionMeta): void {
   updateBadge()
   void uz.app.bounce()
   maybeRefreshUsage(paneId)
+  telegramAgentEvent(paneId, meta, 'done')
   if (!s.settings.notifyAgentDone) return
   const profile = paneProfile(paneId, s)
   void uz.app.notify({
@@ -1101,6 +1110,7 @@ function agentWaiting(paneId: string, meta: SessionMeta): void {
   set({ attention: { ...s.attention, [paneId]: Date.now() } })
   updateBadge()
   void uz.app.bounce()
+  telegramAgentEvent(paneId, meta, 'waiting')
   if (!s.settings.notifyAgentWaiting) return
   const profile = paneProfile(paneId, s)
   const permission = meta.agent?.waitingFor === 'permission prompt'
@@ -1183,3 +1193,31 @@ uz.app.onFocusPane((paneId) => focusPane(paneId))
 uz.app.onOpenFolder((path) => openTab({ cwd: path }))
 uz.vault.onUpdate(() => void refreshVault())
 uz.update.onState((update) => useApp.setState({ update }))
+uz.telegram.onState((telegram) => set({ telegram }))
+uz.settings.onChanged((settings) => set({ settings }))
+
+// What each running conversation has used, for the pane headers.
+let spendBusy = false
+async function refreshSpend(): Promise<void> {
+  if (spendBusy || document.hidden) return
+  const s = get()
+  const list = new Map<string, { kind: 'claude' | 'codex'; sessionId: string; home?: string }>()
+  for (const id of Object.keys(s.panes)) {
+    const a = paneMeta(id, s)?.agent
+    if (a?.sessionId) list.set(a.sessionId, { kind: a.kind, sessionId: a.sessionId, home: a.home })
+  }
+  if (!list.size) return
+  spendBusy = true
+  try {
+    const got = await uz.agent.spend([...list.values()])
+    const spend: Record<string, AgentSpend> = {}
+    for (const [k, v] of Object.entries(got)) if (v) spend[k] = v
+    set({ spend })
+  } catch {
+    /* next round */
+  } finally {
+    spendBusy = false
+  }
+}
+setInterval(() => void refreshSpend(), 8000)
+setTimeout(() => void refreshSpend(), 1500)

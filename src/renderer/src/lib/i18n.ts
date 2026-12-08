@@ -1,3 +1,4 @@
+import { keyLabel } from '@shared/keys'
 // Every string exists in English and Turkish side by side, so a translation can
 // never go missing.
 
@@ -106,6 +107,55 @@ const S = {
   'folder.closed': ['closed · click to start again', 'kapalı · yeniden başlatmak için tıkla'],
   'folder.forget': ['Forget it', 'Unut'],
   'pct': ['{n}%', '%{n}'],
+  'tg.st.waiting': ['waiting for you', 'seni bekliyor'],
+  'tg.st.attention': ['finished', 'bitirdi'],
+  'tg.st.busy': ['working', 'çalışıyor'],
+  'tg.st.idle': ['idle', 'boşta'],
+  'tg.st.running': ['running', 'çalışıyor'],
+  'tg.st.shell': ['shell', 'kabuk'],
+  'tg.st.off': ['closed', 'kapalı'],
+  'tg.btn.screen': ['Screen', 'Ekran'],
+  'tg.btn.stop': ['Stop', 'Durdur'],
+  'tg.replyHint': ['Reply to this message to type into that pane.', 'Bu mesaja yanıt yazarsan o panele gider.'],
+  'tg.help': [
+    '<b>UzTerm commands</b>\n/list — open sessions and what they are doing\n/screen 2 — what pane 2 shows\n/send 2 text — type into pane 2 and press Enter\n/esc 2 — stop the agent in pane 2 (Esc)\n/limit — limits of every account\n\n<b>Reply</b> to a message about a pane and your text goes to that pane. A pane name works in place of its number: /screen uzterm',
+    '<b>UzTerm komutları</b>\n/liste — açık oturumlar ve ne yaptıkları\n/ekran 2 — 2. panelin ekranı\n/yaz 2 metin — 2. panele yaz ve Enter\'a bas\n/esc 2 — 2. paneldeki ajanı durdur (Esc)\n/limit — hesapların limitleri\n\nBir panelle ilgili mesaja <b>yanıt</b> verirsen yazdığın o panele gider. Numara yerine panelin adını da yazabilirsin: /ekran uzterm'
+  ],
+  'tg.none': ['Nothing open.', 'Açık bir şey yok.'],
+  'tg.listTitle': ['Sessions', 'Oturumlar'],
+  'tg.noControl': ['Typing into terminals from Telegram is off (UzTerm → Settings → Telegram).', 'Telegram\'dan terminale yazma kapalı (UzTerm → Ayarlar → Telegram).'],
+  'tg.sent': ['Sent to {name}', '{name} paneline gönderildi'],
+  'tg.stopped': ['Esc sent to {name}', '{name} paneline Esc gönderildi'],
+  'tg.gone': ['That pane is closed.', 'O panel kapalı.'],
+  'tg.pressed': ['{key} pressed', '{key} gönderildi'],
+  'tg.which': ['Which pane? Reply to a message about it, or use /send 2 text. /help lists the commands.', 'Hangi panel? Onunla ilgili bir mesaja yanıt ver ya da /yaz 2 metin yaz. Komutlar için /yardim.'],
+  'tg.notFound': ['No pane matches “{q}”. /list shows them.', '“{q}” diye bir panel yok. /liste ile görebilirsin.'],
+  'tg.sendUsage': ['Usage: /send 2 your text', 'Kullanım: /yaz 2 metnin'],
+  'tg.set.on': ['Send to Telegram and take commands from it', 'Telegram\'a bildir ve oradan komut al'],
+  'tg.set.hint': ['Make a bot with @BotFather in Telegram (/newbot), paste its token here, then send the code below to your bot. Only that chat is listened to.', 'Telegram\'da @BotFather ile bir bot oluştur (/newbot), token\'ını buraya yapıştır, sonra aşağıdaki kodu botuna gönder. Sadece o sohbet dinlenir.'],
+  'tg.set.token': ['Bot token', 'Bot token\'ı'],
+  'tg.set.tokenHint': ['Kept only on this Mac', 'Sadece bu Mac\'te saklanır'],
+  'tg.set.connecting': ['Connecting…', 'Bağlanıyor…'],
+  'tg.set.pairing': ['Bot {bot} is ready. Send it the code to pair:', '{bot} hazır. Eşleşmek için ona bu kodu gönder:'],
+  'tg.set.sendCode': ['Send to {bot}:', '{bot} botuna gönder:'],
+  'tg.set.linked': ['Paired with {chat} through {bot}', '{bot} üzerinden {chat} ile bağlı'],
+  'tg.set.error': ['Telegram said: {e}', 'Telegram hatası: {e}'],
+  'tg.set.test': ['Send a test message', 'Deneme mesajı gönder'],
+  'tg.set.testText': ['👋 UzTerm can reach you here.', '👋 UzTerm sana buradan ulaşabiliyor.'],
+  'tg.set.testFailed': ['Could not send', 'Gönderilemedi'],
+  'tg.set.unlink': ['Unpair', 'Bağlantıyı kaldır'],
+  'tg.set.away': ['Only while UzTerm is in the background', 'Sadece UzTerm arka plandayken gönder'],
+  'tg.set.screen': ['Include the last lines of the terminal', 'Terminalin son satırlarını da gönder'],
+  'tg.set.control': ['Let the chat type into terminals (replies, /send, buttons)', 'Sohbet terminale yazabilsin (yanıtlar, /yaz, butonlar)'],
+  'tg.set.privacy': ['Messages go through Telegram\'s servers. With the last lines on, what your terminal shows is sent too.', 'Mesajlar Telegram sunucularından geçer. Son satırlar açıksa terminalde görünen yazı da gönderilir.'],
+  'spend.title': ['This conversation at API prices (a subscription does not pay this; it shows what the usage is worth)', 'Bu konuşmanın API fiyatıyla karşılığı (abonelikte ayrıca ödenmez; kullanımın değerini gösterir)'],
+  'spend.tokens': ['New tokens: {n}', 'Yeni token: {n}'],
+  'spend.parts': ['Input {i} · output {o} · cache write {w} · cache read {r}', 'Girdi {i} · çıktı {o} · önbelleğe yazma {w} · önbellekten okuma {r}'],
+  'spend.replies': ['{n} replies', '{n} yanıt'],
+  'spend.subagents': ['{n} subagents included', '{n} alt ajan dahil'],
+  'spend.context': ['Context now: {n} tokens', 'Şu anki bağlam: {n} token'],
+  'spend.noPrice': ['No API price is known for this model', 'Bu modelin API fiyatı bilinmiyor'],
+  'spend.status': ['This conversation', 'Bu konuşma'],
   'search.ph': ['Search sessions…', 'Oturumlarda ara…'],
   'search.open': ['Search sessions', 'Oturumlarda ara'],
   'search.none': ['Nothing matches', 'Eşleşen yok'],
@@ -435,10 +485,17 @@ export function getLang(): UiLang {
   return lang
 }
 
+const MAC = typeof navigator === 'undefined' || /Mac/.test(navigator.platform)
+
+/** A shortcut label written the Mac way ("⇧⌘D"), as it is on this platform. */
+export function kbd(text: string): string {
+  return keyLabel(text, MAC)
+}
+
 export function t(key: StringKey, vars?: Record<string, string | number>): string {
   let s: string = S[key]?.[lang === 'tr' ? 1 : 0] ?? key
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v))
-  return s
+  return MAC ? s : keyLabel(s, false)
 }
 
 /** Re-renders the component when the language changes. */

@@ -20,6 +20,13 @@ export function tokens(n: number): string {
   return String(n)
 }
 
+/** Dollars, short: $0.42, $3.4, $128. */
+export function money(n: number): string {
+  if (n >= 100) return '$' + Math.round(n)
+  if (n >= 10) return '$' + n.toFixed(1)
+  return '$' + n.toFixed(2)
+}
+
 export function bytesKiB(kib: number): string {
   if (kib >= 1024 * 1024) return (kib / 1024 / 1024).toFixed(1) + ' GB'
   if (kib >= 1024) return Math.round(kib / 1024) + ' MB'

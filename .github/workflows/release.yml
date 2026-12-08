@@ -1,5 +1,6 @@
-# Builds the macOS DMGs for a version tag (v1.2.3) and attaches them to its
-# GitHub release, creating the release if it does not exist yet.
+# Builds UzTerm for macOS (DMG), Linux (AppImage, deb) and Windows (installer)
+# for a version tag (v1.2.3), then attaches everything to its GitHub release,
+# creating the release if it does not exist yet.
 name: Release
 
 on:
@@ -11,8 +12,24 @@ permissions:
   contents: write
 
 jobs:
-  mac:
-    runs-on: macos-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            dist: dist
+            files: dist/UzTerm-arm64.dmg dist/UzTerm-x64.dmg
+            test: true
+          - os: ubuntu-latest
+            dist: dist:linux
+            files: dist/*.AppImage dist/*.deb
+            test: true
+          - os: windows-latest
+            dist: dist:win
+            files: dist/*.exe
+            test: false
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -21,16 +38,37 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
-      - run: npm run dist
-      - name: Attach DMGs to the release
-        if: startsWith(github.ref, 'refs/tags/')
+      # The tests use POSIX paths and shells; Windows is covered by the typecheck and the build.
+      - if: matrix.test
+        run: npm test
+      - run: npm run ${{ matrix.dist }}
+      - name: Collect the installers
+        shell: bash
+        run: mkdir -p out-release && cp ${{ matrix.files }} out-release/ && ls -la out-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uzterm-${{ matrix.os }}
+          path: out-release/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/UzTerm-arm64.dmg dist/UzTerm-x64.dmg --clobber
+          ls -la assets
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" assets/* -R "$REPO" --clobber
           else
-            gh release create "$TAG" dist/UzTerm-arm64.dmg dist/UzTerm-x64.dmg --title "UzTerm ${TAG#v}" --generate-notes
+            gh release create "$TAG" assets/* -R "$REPO" --title "UzTerm ${TAG#v}" --generate-notes
           fi

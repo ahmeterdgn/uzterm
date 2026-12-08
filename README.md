@@ -72,6 +72,8 @@ In UzTerm the shells don't belong to the window. A small background service owns
 
 From then on UzTerm updates itself: when a new version is out it downloads in the background, and a **Restart to update** button appears at the bottom of the sidebar. You can turn automatic downloads off in **Settings → Updates**.
 
+**Linux and Windows (preview):** download `UzTerm-x86_64.AppImage` / `UzTerm-amd64.deb` or `UzTerm-Setup-x64.exe` from the [latest release](https://github.com/ahmeterdgn/uzterm/releases/latest). App shortcuts use **Ctrl+Shift** there (⌘D → Ctrl+Shift+D, ⇧⌘D → Ctrl+Alt+Shift+D) so plain Ctrl keys stay with the terminal; copy and paste are Ctrl+Shift+C / V. These builds don't update themselves yet: UzTerm tells you when a new version is out and opens its page.
+
 UzTerm finds the Claude Code and Codex accounts already on your Mac on first launch. To run agents you need [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and/or the [Codex CLI](https://github.com/openai/codex) installed. Without them, UzTerm is a regular terminal that keeps its sessions.
 
 ## Keyboard shortcuts
@@ -190,6 +192,8 @@ UzTerm'de kabuklar pencereye ait değil. Onları küçük bir arka plan servisi 
 Bundan sonra UzTerm kendini günceller: yeni sürüm çıkınca arka planda iner ve kenar çubuğunun altında **Yeniden başlat ve güncelle** düğmesi belirir. Otomatik indirmeyi **Ayarlar → Güncellemeler**'den kapatabilirsin.
 
 UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bulur. Ajan çalıştırmak için [Claude Code](https://docs.anthropic.com/en/docs/claude-code) ve/veya [Codex CLI](https://github.com/openai/codex) kurulu olmalı. Onlar olmadan da UzTerm, oturumlarını kaybetmeyen normal bir terminaldir.
+
+**Linux ve Windows (önizleme):** [son sürümden](https://github.com/ahmeterdgn/uzterm/releases/latest) `UzTerm-x86_64.AppImage` / `UzTerm-amd64.deb` ya da `UzTerm-Setup-x64.exe` dosyasını indirin. Uygulama kısayolları orada **Ctrl+Shift** ile çalışır (⌘D → Ctrl+Shift+D, ⇧⌘D → Ctrl+Alt+Shift+D), düz Ctrl tuşları terminalde kalır; kopyala/yapıştır Ctrl+Shift+C / V. Bu sürümler henüz kendini güncellemez: yeni sürüm çıkınca UzTerm haber verir ve sayfasını açar.
 
 ## Klavye kısayolları
 

@@ -20,6 +20,23 @@ export interface AgentInfo {
   cwd?: string
 }
 
+/** What one conversation has used so far, its subagents included. */
+export interface AgentSpend {
+  /** New tokens: input, output and cache writes (cache reads are counted apart). */
+  tokens: number
+  input: number
+  output: number
+  cacheWrite: number
+  cacheRead: number
+  /** Dollars at API prices; missing when a model's price is unknown (Codex). */
+  cost?: number
+  /** Tokens the last reply read in: how full the context is. */
+  context?: number
+  model?: string
+  replies: number
+  subagents: number
+}
+
 /** Live (or last known) state of one terminal session held by the daemon. */
 export interface SessionMeta {
   id: string
@@ -320,6 +337,19 @@ export interface Settings {
   autoSwitchAt: number
   /** When it moved because the limit was hit mid-task, tell it to carry on. */
   autoSwitchContinue: boolean
+  /** Telegram: messages about agents go to a bot the user made, and the bot takes commands. */
+  telegramOn: boolean
+  /** Bot token from @BotFather. Kept only in ~/.uzterm/settings.json. */
+  telegramToken: string
+  /** The one chat the bot listens to and writes to, set by pairing (0: not paired). */
+  telegramChat: number
+  telegramChatName: string
+  /** Only send while the window is in the background (away from the computer). */
+  telegramAway: boolean
+  /** Put the last lines of the terminal in the messages. */
+  telegramScreen: boolean
+  /** Let the chat type into terminals (replies, /yaz, buttons). */
+  telegramControl: boolean
   /** Download new versions in the background; they install on the next restart. */
   autoUpdate: boolean
   sidebarWidth: number
@@ -364,6 +394,13 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSwitch: false,
   autoSwitchAt: 95,
   autoSwitchContinue: true,
+  telegramOn: false,
+  telegramToken: '',
+  telegramChat: 0,
+  telegramChatName: '',
+  telegramAway: true,
+  telegramScreen: true,
+  telegramControl: true,
   autoUpdate: true,
   sidebarWidth: 260,
   sidebarHidden: false,
@@ -382,4 +419,39 @@ export interface RecentProject {
 export interface ShellCheck {
   codexInstalled: boolean
   claudeInstalled: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Telegram
+
+export interface TelegramState {
+  status: 'off' | 'connecting' | 'pairing' | 'linked' | 'error'
+  /** The bot's @username. */
+  bot?: string
+  /** Code to send to the bot to pair this chat. */
+  code?: string
+  error?: string
+}
+
+/** A button under a Telegram message: pressing it sends `key` to the pane. */
+export interface TelegramButton {
+  label: string
+  key: string
+  paneId: string
+}
+
+/** Something the chat asked for, passed to the window to carry out. */
+export type TelegramRequest =
+  | { kind: 'command'; text: string }
+  | { kind: 'input'; paneId: string; text: string }
+  | { kind: 'button'; paneId: string; key: string }
+
+export interface TelegramOut {
+  /** HTML (Telegram's subset). */
+  text?: string
+  buttons?: TelegramButton[][]
+  /** Short note shown on the pressed button instead of a message. */
+  toast?: string
+  /** The message is about this pane: a reply to it goes there. */
+  paneId?: string
 }

@@ -43,6 +43,7 @@ export class DaemonClient extends EventEmitter {
     const child = spawn(process.execPath, [this.daemonScript()], {
       detached: true,
       stdio: 'ignore',
+      windowsHide: true,
       cwd: paths.home,
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', UZTERM_VERSION: this.version }
     })

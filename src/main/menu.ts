@@ -1,4 +1,5 @@
 import { app, Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
+import { accelFor } from '../shared/keys'
 
 type L = 'tr' | 'en'
 
@@ -106,11 +107,15 @@ const T = {
 export function buildMenu(lang: L, win: () => BrowserWindow | null, onQuitStop: () => void): void {
   const t = T[lang]
   const cmd = (command: string) => () => win()?.webContents.send('menu', command)
+  const mac = process.platform === 'darwin'
   const item = (label: string, accelerator: string | undefined, command: string): MenuItemConstructorOptions => ({
     label,
-    accelerator,
+    accelerator: accelFor(accelerator, mac),
     click: cmd(command)
   })
+  // On Windows and Linux, Ctrl+C/V/X/A/Z belong to the terminal: copy and paste use Ctrl+Shift.
+  const editRole = (role: MenuItemConstructorOptions['role'], winKey?: string): MenuItemConstructorOptions =>
+    mac ? { role } : winKey ? { role, accelerator: winKey } : { role, registerAccelerator: false }
 
   const template: MenuItemConstructorOptions[] = [
     {
@@ -128,7 +133,7 @@ export function buildMenu(lang: L, win: () => BrowserWindow | null, onQuitStop: 
         { role: 'unhide' },
         { type: 'separator' },
         { label: t.quitStop, click: onQuitStop },
-        { label: t.quit, accelerator: 'CmdOrCtrl+Q', click: () => app.quit() }
+        { label: t.quit, accelerator: accelFor('CmdOrCtrl+Q', mac), click: () => app.quit() }
       ]
     },
     {
@@ -165,13 +170,13 @@ export function buildMenu(lang: L, win: () => BrowserWindow | null, onQuitStop: 
     {
       label: t.edit,
       submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
+        editRole('undo'),
+        editRole('redo'),
         { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'selectAll' },
+        editRole('cut'),
+        editRole('copy', 'Ctrl+Shift+C'),
+        editRole('paste', 'Ctrl+Shift+V'),
+        editRole('selectAll'),
         { type: 'separator' },
         item(t.find, 'CmdOrCtrl+F', 'find'),
         item(t.findNext, 'CmdOrCtrl+G', 'findNext'),

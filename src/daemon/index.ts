@@ -435,10 +435,12 @@ async function main(): Promise<void> {
     log('another daemon is already running; exiting')
     process.exit(0)
   }
-  try {
-    fs.unlinkSync(paths.socket)
-  } catch {
-    /* none */
+  if (process.platform !== 'win32') {
+    try {
+      fs.unlinkSync(paths.socket)
+    } catch {
+      /* none */
+    }
   }
   loadRecords()
 
@@ -469,12 +471,13 @@ async function main(): Promise<void> {
     process.exit(1)
   })
   server.listen(paths.socket, () => {
-    fs.chmodSync(paths.socket, 0o600)
+    if (process.platform !== 'win32') fs.chmodSync(paths.socket, 0o600)
     fs.writeFileSync(paths.pidFile, String(process.pid))
     log(`listening v${VERSION} protocol ${PROTOCOL}, ${saved.size} saved session(s)`)
   })
 
-  setInterval(() => void watch(), 2000)
+  // Listing processes costs more on Windows (a PowerShell query): look half as often there.
+  setInterval(() => void watch(), process.platform === 'win32' ? 4000 : 2000)
   setInterval(() => {
     for (const s of sessions.values()) void saveScrollback(s)
   }, 20000)
@@ -492,7 +495,7 @@ async function main(): Promise<void> {
   }
   process.on('SIGTERM', () => onSignal('SIGTERM'))
   process.on('SIGINT', () => onSignal('SIGINT'))
-  process.on('SIGHUP', () => {
+  if (process.platform !== 'win32') process.on('SIGHUP', () => {
     /* the app that started us went away: keep running */
   })
 }

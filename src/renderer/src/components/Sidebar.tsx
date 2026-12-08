@@ -38,7 +38,7 @@ import {
 } from '../store/app'
 import { paneIds } from '../lib/layout'
 import { baseName, tildify } from '../lib/format'
-import { t, useLang } from '../lib/i18n'
+import { t, useLang, kbd } from '../lib/i18n'
 import { Logo, Wordmark } from './Logo'
 import { InlineEdit } from './InlineEdit'
 import { endPaneDrag, startPaneDrag, usePaneDrag, zoneIn } from '../lib/paneDrag'
@@ -624,9 +624,9 @@ export function Sidebar() {
         <button className="btn primary block" onClick={() => openOverlay({ type: 'newAgent' })}>
           <Plus size={15} />
           {t('sidebar.newAgent')}
-          <Kbd>⌘N</Kbd>
+          <Kbd>{kbd('⌘N')}</Kbd>
         </button>
-        <button className="btn ghost term-btn" title={`${t('sidebar.terminal')} ⌘T`} onClick={() => openTab()}>
+        <button className="btn ghost term-btn" title={kbd(`${t('sidebar.terminal')} ⌘T`)} onClick={() => openTab()}>
           <SquareTerminal size={15} />
         </button>
       </div>
@@ -637,7 +637,7 @@ export function Sidebar() {
           <span className="grow" />
           <button
             className={`icon-btn${query !== null ? ' on' : ''}`}
-            title={`${t('search.open')} ⇧⌘F`}
+            title={kbd(`${t('search.open')} ⇧⌘F`)}
             onClick={() => {
               if (query === null) {
                 setQuery('')

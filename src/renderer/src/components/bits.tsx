@@ -1,8 +1,8 @@
 // Small shared pieces: status dots, account chips, usage bars.
 
-import type { AccountUsage, Profile, SessionMeta, UsageWindow } from '@shared/types'
+import type { AccountUsage, AgentSpend, Profile, SessionMeta, UsageWindow } from '@shared/types'
 import { t } from '../lib/i18n'
-import { duration, pctColor } from '../lib/format'
+import { duration, money, pctColor, tokens } from '../lib/format'
 
 export type PaneStatus = 'busy' | 'idle' | 'waiting' | 'attention' | 'shell' | 'running' | 'off'
 
@@ -125,4 +125,21 @@ export function Ring({ percent, size = 76, stroke = 7, label, sub }: { percent: 
 
 export function Kbd({ children }: { children: React.ReactNode }) {
   return <kbd className="kbd">{children}</kbd>
+}
+
+/** Tooltip text with everything known about a conversation's spend. */
+export function spendDetails(sp: AgentSpend): string {
+  const lines = [
+    sp.cost !== undefined ? `${money(sp.cost)} · ${t('spend.title')}` : t('spend.noPrice'),
+    t('spend.tokens', { n: tokens(sp.tokens) }),
+    t('spend.parts', { i: tokens(sp.input), o: tokens(sp.output), w: tokens(sp.cacheWrite), r: tokens(sp.cacheRead) }),
+    [t('spend.replies', { n: sp.replies }), sp.subagents ? t('spend.subagents', { n: sp.subagents }) : '', sp.model || ''].filter(Boolean).join(' · ')
+  ]
+  if (sp.context) lines.push(t('spend.context', { n: tokens(sp.context) }))
+  return lines.join('\n')
+}
+
+/** Short label: dollars when the price is known, tokens otherwise. */
+export function spendLabel(sp: AgentSpend): string {
+  return sp.cost !== undefined ? money(sp.cost) : tokens(sp.tokens)
 }

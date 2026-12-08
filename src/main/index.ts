@@ -3,9 +3,11 @@ import fs from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 import { handoff, type HandoffKind } from './handoff'
+import { spendOf } from './spend'
+import { Telegram } from './telegram'
 import { paths, expandTilde } from '../shared/paths'
 import type { AttachReply, ListReply } from '../shared/protocol'
-import { DEFAULT_SETTINGS, LIGHT_THEME_IDS, type AccountUsage, type CreateSessionOptions, type Profile, type RecentProject, type SessionMeta, type Settings, type Workspace } from '../shared/types'
+import { DEFAULT_SETTINGS, LIGHT_THEME_IDS, type AccountUsage, type CreateSessionOptions, type Profile, type RecentProject, type SessionMeta, type Settings, type TelegramOut, type TelegramRequest, type Workspace } from '../shared/types'
 import { DaemonClient } from './daemon'
 import { JsonFile, readJson, writeJson } from './store'
 import { commandExists, createAccount, detectProfiles, mergeProfiles, type NewAccountInput } from './profiles'
@@ -72,6 +74,51 @@ daemon.on('exit', (id: string, code: number) => send('pty:exit', id, code))
 daemon.on('reconnected', () => send('daemon:reconnected'))
 daemon.on('disconnected', () => send('daemon:disconnected'))
 vault.on('update', () => send('vault:update'))
+
+// ---------------------------------------------------------------------------
+// Telegram: the bridge lives here so it keeps polling; the window carries out requests.
+
+let rendererReady = false
+let askSeq = 0
+const asks = new Map<number, (o: TelegramOut) => void>()
+
+async function askWindow(req: TelegramRequest): Promise<TelegramOut> {
+  if (!win) createWindow()
+  for (let i = 0; i < 50 && !rendererReady; i++) await new Promise((r) => setTimeout(r, 200))
+  if (!rendererReady) return { text: lang() === 'tr' ? 'UzTerm penceresi açılamadı.' : 'The UzTerm window could not open.' }
+  const id = ++askSeq
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      asks.delete(id)
+      resolve({ text: lang() === 'tr' ? 'UzTerm cevap vermedi.' : 'UzTerm did not answer.' })
+    }, 10000)
+    asks.set(id, (o) => {
+      clearTimeout(timer)
+      resolve(o)
+    })
+    send('telegram:ask', id, req)
+  })
+}
+
+const telegram = new Telegram({
+  settings: () => settings.get(),
+  save: (patch) => {
+    settings.set({ ...settings.get(), ...patch })
+    send('settings:changed', settings.get())
+  },
+  ask: askWindow,
+  state: (st) => send('telegram:state', st),
+  text: {
+    get paired() {
+      return lang() === 'tr'
+        ? '✅ UzTerm bu sohbete bağlandı. Ajanlar işini bitirince ya da senden bir şey isteyince buraya yazacağım. /yardim ile komutları görebilirsin.'
+        : '✅ UzTerm is paired with this chat. I will write here when an agent finishes or needs you. Send /help for the commands.'
+    },
+    get notPaired() {
+      return lang() === 'tr' ? 'Bu bot henüz bağlı değil. UzTerm → Ayarlar → Telegram bölümündeki kodu buraya yaz.' : 'This bot is not paired yet. Send the code shown in UzTerm → Settings → Telegram.'
+    }
+  }
+})
 
 // ---------------------------------------------------------------------------
 // Projects in the user's dev folders (for the "new agent" picker)
@@ -188,8 +235,10 @@ function createWindow(): void {
   win.on('resized', saveBounds)
   win.on('moved', saveBounds)
   win.on('close', saveBounds)
+  rendererReady = false
   win.on('closed', () => {
     win = null
+    rendererReady = false
   })
   win.on('focus', () => send('window:focus', true))
   win.on('blur', () => send('window:focus', false))
@@ -290,6 +339,23 @@ function registerIpc(): void {
   })
   handle('pty:list', () => daemon.request<ListReply>({ t: 'list' }))
   handle('agent:handoff', (kind: HandoffKind, sessionId: string, from: string, to: string) => handoff(kind, sessionId, from, to))
+  handle('telegram:state', () => telegram.state)
+  handle('telegram:ready', () => {
+    rendererReady = true
+  })
+  handle('telegram:reply', (id: number, out: TelegramOut) => {
+    asks.get(id)?.(out)
+    asks.delete(id)
+  })
+  handle('telegram:send', (out: TelegramOut) => telegram.send(out))
+  handle('agent:spend', async (list: { kind: HandoffKind; sessionId: string; home?: string }[]) => {
+    const out: Record<string, unknown> = {}
+    for (const a of (list || []).slice(0, 40)) {
+      const home = a.home || join(homedir(), a.kind === 'codex' ? '.codex' : '.claude')
+      out[a.sessionId] = await spendOf(a.kind, home, a.sessionId)
+    }
+    return out
+  })
   handle('pty:kill', (id: string) => daemon.request<boolean>({ t: 'kill', id }))
   handle('pty:signal', (id: string, action: 'renice' | 'interrupt') => daemon.request<boolean>({ t: 'signal', id, action }))
   ipcMain.on('pty:input', (_e, id: string, d: string) => daemon.send({ t: 'input', id, d }))
@@ -314,6 +380,7 @@ function registerIpc(): void {
     if (lang() !== before) menu()
     if (patch.theme || patch.themeMode) applyNativeTheme()
     if (patch.autoUpdate && updater.state.phase === 'available') void updater.download()
+    if (Object.keys(patch).some((k) => k.startsWith('telegram'))) telegram.apply()
     return { settings: settings.get(), lang: lang() }
   })
 
@@ -516,6 +583,7 @@ app.whenReady().then(async () => {
   updater.on('state', (st) => send('update:state', st))
   updater.on('quit', () => app.quit())
   updater.start()
+  telegram.apply()
   vault.refresh()
   setInterval(() => vault.refresh(), 45000)
   app.on('activate', () => {

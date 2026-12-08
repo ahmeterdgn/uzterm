@@ -180,7 +180,8 @@ export function createAccount(input: NewAccountInput, existing: Profile[]): { pr
   const taken = RESERVED.has(slug) || new RegExp(`^\\s*(alias\\s+${slug}=|(function\\s+)?${slug}\\s*\\(\\))`, 'm').test(rc)
 
   let aliasAdded = false
-  if (input.addAlias && !taken) {
+  // Windows: PowerShell has no rc file UzTerm writes to; the account keeps its own environment instead.
+  if (input.addAlias && !taken && process.platform !== 'win32') {
     const zshrc = join(h, process.env.SHELL?.endsWith('bash') ? '.bashrc' : '.zshrc')
     const dirRef = `$HOME/${input.kind === 'claude' ? '.claude' : '.codex'}-${slug}`
     fs.appendFileSync(zshrc, `\n# UzTerm: ${bin} account "${input.name.replace(/[\n"]/g, '')}"\nalias ${slug}='${varName}="${dirRef}" ${bin}'\n`)
@@ -204,7 +205,11 @@ export function createAccount(input: NewAccountInput, existing: Profile[]): { pr
 
 /** Is a command available in the user's login shell? */
 export function commandExists(cmd: string): Promise<boolean> {
-  const shell = process.env.SHELL || '/bin/zsh'
+  if (!/^[\w.-]+$/.test(cmd)) return Promise.resolve(false)
+  if (process.platform === 'win32') {
+    return new Promise((resolve) => execFile('where.exe', [cmd], { timeout: 8000, windowsHide: true }, (err) => resolve(!err)))
+  }
+  const shell = process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash')
   return new Promise((resolve) => {
     execFile(shell, ['-lic', `command -v ${cmd} >/dev/null 2>&1`], { timeout: 8000 }, (err) => resolve(!err))
   })
