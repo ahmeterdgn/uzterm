@@ -92,11 +92,13 @@ class Client {
   }
 }
 
-// A fake "claude": /bin/sleep reached through a link named claude, so the
-// daemon sees a process whose command is .../claude.
+// A fake "claude": Node reached through a link named claude, so the daemon
+// sees a process whose command is .../claude. (Not /bin/sleep: on systems with
+// multi-call coreutils, such as Ubuntu 26.04, it refuses to run under another name.)
 const bin = path.join(home, 'bin')
 fs.mkdirSync(bin)
-fs.symlinkSync('/bin/sleep', path.join(bin, 'claude'))
+fs.symlinkSync(process.execPath, path.join(bin, 'claude'))
+const fakeAgent = `${path.join(bin, 'claude')} -e 'setTimeout(() => {}, 60000)'`
 const fakeClaudeHome = path.join(home, 'claude-home')
 fs.mkdirSync(path.join(fakeClaudeHome, 'sessions'), { recursive: true })
 
@@ -141,7 +143,7 @@ test('detects an agent and its conversation id from the pid registry', async () 
   const c = new Client(await connect())
   c.send({ t: 'hello', v: 1, client: 'test' })
   c.send({ t: 'config', claudeHomes: [fakeClaudeHome], codexHomes: [] })
-  await c.req({ t: 'create', opts: { id: 'B', cwd: home, cols: 80, rows: 24, launch: `${path.join(bin, 'claude')} 60`, shell: SH } })
+  await c.req({ t: 'create', opts: { id: 'B', cwd: home, cols: 80, rows: 24, launch: fakeAgent, shell: SH } })
   const shellPid = (await c.req({ t: 'list' })).live.find((m) => m.id === 'B').pid
   const agentPid = await c.waitFor(() => {
     try {
