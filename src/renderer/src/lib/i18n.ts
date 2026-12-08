@@ -354,6 +354,20 @@ const S = {
   'set.group.system': ['System', 'Sistem'],
   'set.group.system.desc': ['Updates and the background service that keeps your sessions.', 'Güncellemeler ve oturumlarını tutan arka plan servisi.'],
   'set.desktop': ['On this computer', 'Bu bilgisayarda'],
+  'set.notifyTest': ['Send a test notification', 'Deneme bildirimi gönder'],
+  'set.notifyTest.title': ['UzTerm notifications work', 'UzTerm bildirimleri çalışıyor'],
+  'set.notifyTest.body': ['You will see this when an agent finishes or asks you something.', 'Bir ajan bitirdiğinde ya da sana bir şey sorduğunda bunu göreceksin.'],
+  'set.notifyTest.hint.mac': [
+    'No notification after the test? The system blocks UzTerm: open its notification settings, turn on Allow notifications and pick Banners or Alerts. Focus (Do Not Disturb) hides them too. You get none for the pane you are looking at.',
+    'Denemeden sonra bildirim gelmedi mi? Sistem UzTerm\'ü engelliyor: bildirim ayarlarını aç, Bildirimlere izin ver\'i aç ve Afiş ya da Uyarı seç. Odak (Rahatsız Etme) da onları gizler. Baktığın panel için bildirim gelmez.'
+  ],
+  'set.notifyTest.hint': [
+    'No notification after the test? Check that the system allows notifications from UzTerm and that do-not-disturb is off. You get none for the pane you are looking at.',
+    'Denemeden sonra bildirim gelmedi mi? Sistemin UzTerm bildirimlerine izin verdiğine ve rahatsız etme modunun kapalı olduğuna bak. Baktığın panel için bildirim gelmez.'
+  ],
+  'set.notifyTest.failed': ['The system refused the notification: {error}', 'Sistem bildirimi reddetti: {error}'],
+  'set.notifySystem.mac': ['Open macOS notification settings', 'macOS bildirim ayarlarını aç'],
+  'set.notifySystem.win': ['Open Windows notification settings', 'Windows bildirim ayarlarını aç'],
   'set.agentTools': ['Agents can use UzTerm', 'Ajanlar UzTerm\'ü kullanabilsin'],
   'set.agentToolsHint': [
     'Claude Code, Codex, Gemini CLI and OpenCode get tools to see the other panes, read them, type into them and open new ones: "start the dev server beside you", "ask Codex in pane 3". Applies to agents started after the change.',

@@ -595,7 +595,29 @@ function registerIpc(): void {
       keepNotifications.delete(n)
     })
     n.on('close', () => keepNotifications.delete(n))
+    n.on('failed', (_e, err) => console.warn('notification failed', err))
     n.show()
+  })
+  // A notification that shows nothing tells nothing: the system may block it.
+  handle('app:testNotify', (o: { title: string; body: string }) => {
+    if (!Notification.isSupported()) return 'unsupported'
+    return new Promise<string>((resolve) => {
+      const n = new Notification({ title: o.title, body: o.body })
+      keepNotifications.add(n)
+      n.on('failed', (_e, err) => {
+        console.warn('notification failed', err)
+        resolve(String(err || 'failed'))
+      })
+      n.on('show', () => resolve('ok'))
+      n.on('close', () => keepNotifications.delete(n))
+      n.show()
+      setTimeout(() => resolve('ok'), 3000)
+    })
+  })
+  handle('app:notifySettings', () => {
+    if (process.platform === 'darwin') return shell.openExternal(`x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=${encodeURIComponent(app.isPackaged ? 'io.github.ahmeterdgn.uzterm' : 'com.github.Electron')}`)
+    if (process.platform === 'win32') return shell.openExternal('ms-settings:notifications')
+    return undefined
   })
   handle('app:badge', (n: number) => {
     if (process.platform === 'darwin') app.dock?.setBadge(n > 0 ? String(n) : '')

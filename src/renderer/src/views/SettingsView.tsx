@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bell, Bot, FolderOpen, FolderPlus, Palette, Power, RotateCw, ScrollText, Send, Server, Settings as Cog, SlidersHorizontal, SquareTerminal, X } from 'lucide-react'
+import { Bell, Bot, ExternalLink, FolderOpen, FolderPlus, Palette, Power, RotateCw, ScrollText, Send, Server, Settings as Cog, SlidersHorizontal, SquareTerminal, X } from 'lucide-react'
 import type { DaemonStatus, Settings } from '@shared/types'
 import { uz } from '../api'
 import { updateSettings, useApp } from '../store/app'
@@ -269,6 +269,8 @@ function AgentsGroup() {
 }
 
 function NotifyGroup() {
+  const [test, setTest] = useState<string | null>(null)
+  const platform = useApp((st) => st.platform)
   return (
     <>
       <section className="set-card">
@@ -276,6 +278,23 @@ function NotifyGroup() {
         <Toggle k="notifyAgentDone" label={t('set.notify')} />
         <Toggle k="notifyAgentWaiting" label={t('set.notifyWaiting')} />
         <Toggle k="notifySound" label={t('set.notifySound')} />
+        <div className="service-actions">
+          <button
+            className="btn ghost small"
+            onClick={async () => {
+              const r = await uz.app.testNotify({ title: t('set.notifyTest.title'), body: t('set.notifyTest.body') }).catch((e) => String(e))
+              setTest(r)
+            }}
+          >
+            <Bell size={13} /> {t('set.notifyTest')}
+          </button>
+          {platform !== 'linux' && (
+            <button className="btn ghost small" onClick={() => void uz.app.notifySettings()}>
+              <ExternalLink size={13} /> {t(platform === 'darwin' ? 'set.notifySystem.mac' : 'set.notifySystem.win')}
+            </button>
+          )}
+        </div>
+        <p className="muted small">{test && test !== 'ok' ? t('set.notifyTest.failed', { error: test }) : t(platform === 'darwin' ? 'set.notifyTest.hint.mac' : 'set.notifyTest.hint')}</p>
       </section>
       <TelegramCard />
     </>

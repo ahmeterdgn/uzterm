@@ -122,6 +122,10 @@ export interface Uz {
     fileLinks(list: string[], cwd?: string): Promise<(string | null)[]>
     openFile(p: string): Promise<boolean>
     notify(o: { title: string; body: string; paneId?: string; silent?: boolean }): Promise<void>
+    /** 'ok', 'unsupported' or the system's error. */
+    testNotify(o: { title: string; body: string }): Promise<string>
+    /** Opens the system's notification settings for UzTerm (macOS, Windows). */
+    notifySettings(): Promise<void>
     badge(n: number): Promise<void>
     bounce(): Promise<void>
     clipboardImageOnly(): Promise<boolean>
