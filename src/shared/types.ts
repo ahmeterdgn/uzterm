@@ -187,6 +187,8 @@ export interface TabState {
   root: PaneNode
   activePane: string
   label?: string
+  /** A pane shown over the whole tab for now (the layout stays as it was). */
+  zoomed?: string
 }
 
 /** A sidebar folder the user made and fills by dragging sessions into it. */

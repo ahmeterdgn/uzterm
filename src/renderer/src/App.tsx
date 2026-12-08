@@ -14,6 +14,7 @@ import {
   refreshUsage,
   setView,
   splitPane,
+  toggleZoomPane,
   updateSettings,
   useApp,
   type LayoutPreset,
@@ -76,6 +77,12 @@ function runMenu(cmd: string): void {
     case 'find':
       if (s.view === 'terminal') h?.openFind()
       return
+    case 'findNext':
+    case 'findPrev':
+      if (s.view === 'terminal') h?.findStep(cmd === 'findNext' ? 1 : -1)
+      return
+    case 'zoomPane':
+      return toggleZoomPane()
     case 'clear':
       h?.term.clear()
       return

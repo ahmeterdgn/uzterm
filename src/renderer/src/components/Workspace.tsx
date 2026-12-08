@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
-import { Columns2, GripVertical, Rows2, X } from 'lucide-react'
+import { Columns2, GripVertical, Maximize2, Minimize2, Rows2, Search, X } from 'lucide-react'
 import type { PaneNode, TabState } from '@shared/types'
-import { closePane, focusPane, paneMeta, paneProfile, paneTitle, splitPane, useApp, renamePane, movePaneTo, type DropZone } from '../store/app'
+import { closePane, focusPane, paneMeta, paneProfile, paneTitle, splitPane, toggleZoomPane, useApp, renamePane, movePaneTo, zoomedPane, type DropZone } from '../store/app'
+import { terms } from '../lib/terms'
 import { paneIds, setSizes } from '../lib/layout'
 import { baseName } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
@@ -106,7 +107,7 @@ function Divider({ d, tab, container }: { d: DividerInfo; tab: TabState; contain
   return <div className={`divider ${d.dir}`} style={style} onMouseDown={onMouseDown} onDoubleClick={reset} />
 }
 
-function PaneHeader({ paneId, active }: { paneId: string; active: boolean }) {
+function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolean; zoomed: boolean }) {
   useLang()
   const meta = useApp((s) => paneMeta(paneId, s))
   const attention = useApp((s) => !!s.attention[paneId])
@@ -118,8 +119,12 @@ function PaneHeader({ paneId, active }: { paneId: string; active: boolean }) {
   const cwdName = baseName(meta?.agent?.cwd || meta?.cwd, home)
   return (
     <div
-      className={`pane-header${active ? ' active' : ''}${attention ? ' attention' : ''}`}
+      className={`pane-header${active ? ' active' : ''}${attention ? ' attention' : ''}${zoomed ? ' zoomed' : ''}`}
       onMouseDown={() => focusPane(paneId)}
+      onDoubleClick={(e) => {
+        // Like a window's title bar: double-click an empty spot to enlarge the pane (the name itself renames).
+        if (!(e.target as HTMLElement).closest('button, input, .pane-header-title')) toggleZoomPane(paneId)
+      }}
       draggable={!editing}
       title={t('pane.dragHint')}
       onDragStart={(e) => {
@@ -148,7 +153,28 @@ function PaneHeader({ paneId, active }: { paneId: string; active: boolean }) {
       )}
       {cwdName !== title && <span className="pane-header-cwd">{cwdName}</span>}
       {cwdName === title && <span className="grow" />}
+      {zoomed && (
+        <button className="icon-btn pane-unzoom" title={`${t('pane.unzoom')} ⇧⌘↩`} onMouseDown={(e) => e.stopPropagation()} onClick={() => toggleZoomPane(paneId)}>
+          <Minimize2 size={13} />
+        </button>
+      )}
       <span className="pane-header-actions">
+        <button
+          className="icon-btn"
+          title={`${t('find.open')} ⌘F`}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={() => {
+            focusPane(paneId)
+            terms.get(paneId)?.openFind()
+          }}
+        >
+          <Search size={13} />
+        </button>
+        {!zoomed && (
+          <button className="icon-btn" title={`${t('pane.zoom')} ⇧⌘↩`} onMouseDown={(e) => e.stopPropagation()} onClick={() => toggleZoomPane(paneId)}>
+            <Maximize2 size={13} />
+          </button>
+        )}
         <button className="icon-btn" title={t('pane.splitRight')} onMouseDown={(e) => e.stopPropagation()} onClick={() => splitPane('right', undefined, paneId)}>
           <Columns2 size={13} />
         </button>
@@ -165,12 +191,17 @@ function PaneHeader({ paneId, active }: { paneId: string; active: boolean }) {
 
 function TabLayer({ tab, visible }: { tab: TabState; visible: boolean }) {
   const container = useRef<HTMLDivElement>(null)
+  const zoom = zoomedPane(tab)
   const { rects, dividers } = useMemo(() => {
     const rects = new Map<string, Rect>()
     const dividers: DividerInfo[] = []
+    if (zoom) {
+      rects.set(zoom, { x: 0, y: 0, w: 100, h: 100 })
+      return { rects, dividers }
+    }
     layout(tab.root, { x: 0, y: 0, w: 100, h: 100 }, rects, dividers)
     return { rects, dividers }
-  }, [tab.root])
+  }, [tab.root, zoom])
   const drag = usePaneDrag()
   const zoneLabel: Record<DropZone, string> = { center: t('pane.drop.swap'), left: t('pane.drop.left'), right: t('pane.drop.right'), top: t('pane.drop.top'), bottom: t('pane.drop.bottom') }
   return (
@@ -213,10 +244,10 @@ function TabLayer({ tab, visible }: { tab: TabState; visible: boolean }) {
       {dividers.map((d) => (
         <Divider key={d.key} d={d} tab={tab} container={container} />
       ))}
-      {[...rects.keys()].length > 1 &&
+      {(zoom || [...rects.keys()].length > 1) &&
         [...rects.entries()].map(([id, r]) => (
           <div key={`h-${id}`} className="pane-header-slot" style={{ left: pct(r.x), top: pct(r.y), width: pct(r.w) }}>
-            <PaneHeader paneId={id} active={tab.activePane === id} />
+            <PaneHeader paneId={id} active={tab.activePane === id} zoomed={id === zoom} />
           </div>
         ))}
     </div>
@@ -243,12 +274,16 @@ export function Workspace() {
   const view = useApp((s) => s.view)
 
   const placed = useMemo(() => {
-    const out: { paneId: string; tabId: string; rect: Rect; multi: boolean; active: boolean }[] = []
+    const out: { paneId: string; tabId: string; rect: Rect; multi: boolean; active: boolean; hidden: boolean }[] = []
     for (const tab of tabs) {
       const rects = new Map<string, Rect>()
       layout(tab.root, { x: 0, y: 0, w: 100, h: 100 }, rects, [])
       const multi = paneIds(tab.root).length > 1
-      for (const [paneId, rect] of rects) out.push({ paneId, tabId: tab.id, rect, multi, active: tab.activePane === paneId })
+      const zoom = zoomedPane(tab)
+      for (const [paneId, rect] of rects) {
+        const full = zoom === paneId
+        out.push({ paneId, tabId: tab.id, rect: full ? { x: 0, y: 0, w: 100, h: 100 } : rect, multi, active: tab.activePane === paneId, hidden: !!zoom && !full })
+      }
     }
     out.sort((a, b) => (a.paneId < b.paneId ? -1 : 1))
     return out
@@ -258,7 +293,7 @@ export function Workspace() {
     <div className="workspace" style={{ visibility: view === 'terminal' ? 'visible' : 'hidden' }}>
       <SceneLayer />
       {placed.map((p) => {
-        const visible = p.tabId === activeTabId
+        const visible = p.tabId === activeTabId && !p.hidden
         return (
           <div
             key={p.paneId}

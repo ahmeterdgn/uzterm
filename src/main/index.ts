@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, screen, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, screen, shell, systemPreferences } from 'electron'
 import fs from 'node:fs'
 import { homedir } from 'node:os'
 import { extname, join } from 'node:path'
@@ -173,6 +173,7 @@ function createWindow(): void {
     }
   })
   if (saved.maximized) win.maximize()
+  for (const ev of ['resize', 'maximize', 'unmaximize'] as const) win.on(ev as 'resize', () => (lastResize = Date.now()))
 
   win.once('ready-to-show', () => win?.show())
   const saveBounds = () => {
@@ -227,6 +228,25 @@ async function quitAndStop(): Promise<void> {
 
 // ---------------------------------------------------------------------------
 // IPC
+
+// A double-click on the title bar or tab strip does what macOS does with a
+// real title bar: zoom, minimize or nothing, as set in System Settings. If
+// macOS already zoomed the window itself, the resize it caused is seen and
+// nothing is done twice.
+let lastResize = 0
+ipcMain.on('win:titleDoubleClick', (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender)
+  if (!w) return
+  const asked = Date.now()
+  setTimeout(() => {
+    if (w.isDestroyed() || lastResize >= asked - 30) return
+    const action = process.platform === 'darwin' ? systemPreferences.getUserDefault('AppleActionOnDoubleClick', 'string') : 'Maximize'
+    if (action === 'Minimize') w.minimize()
+    else if (action === 'None') return
+    else if (w.isMaximized()) w.unmaximize()
+    else w.maximize()
+  }, 160)
+})
 
 function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => R | Promise<R>): void {
   ipcMain.handle(channel, (_e, ...args) => fn(...(args as A)))

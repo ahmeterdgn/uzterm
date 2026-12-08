@@ -24,7 +24,7 @@ const S = {
 
   'sidebar.newAgent': ['New agent', 'Yeni ajan'],
   'sidebar.terminal': ['New terminal', 'Yeni terminal'],
-  'pane.dragHint': ['Drag onto another pane: middle swaps them, an edge moves it there · double-click the name to rename', 'Başka bir panelin üstüne sürükle: ortası yer değiştirir, kenarı oraya taşır · ad için çift tıkla'],
+  'pane.dragHint': ['Drag onto another pane: middle swaps them, an edge moves it there · double-click the name to rename, anywhere else to maximize', 'Başka bir panelin üstüne sürükle: ortası yer değiştirir, kenarı oraya taşır · ad için ada, büyütmek için boş yere çift tıkla'],
   'pane.drop.swap': ['Swap places', 'Yer değiştir'],
   'pane.drop.left': ['Move to the left', 'Sola taşı'],
   'pane.drop.right': ['Move to the right', 'Sağa taşı'],
@@ -78,6 +78,18 @@ const S = {
   'pane.restored': ['restored', 'geri yüklendi'],
   'pane.connecting': ['Connecting…', 'Bağlanıyor…'],
   'pane.find': ['Find', 'Bul'],
+  'pane.zoom': ['Maximize pane', 'Paneli büyüt'],
+  'pane.unzoom': ['Back to the layout', 'Yerleşime dön'],
+  'find.open': ['Find in terminal', 'Terminalde bul'],
+  'find.ph': ['Find in terminal', 'Terminalde bul'],
+  'find.case': ['Match case', 'Büyük/küçük harfe duyarlı'],
+  'find.word': ['Whole word', 'Tam kelime'],
+  'find.regex': ['Regular expression', 'Düzenli ifade (regex)'],
+  'find.prev': ['Previous', 'Önceki'],
+  'find.next': ['Next', 'Sonraki'],
+  'find.close': ['Close', 'Kapat'],
+  'find.none': ['No results', 'Sonuç yok'],
+  'find.bad': ['Invalid pattern', 'Geçersiz ifade'],
 
   'restore.banner': ['── restored · {date} · the session continues below ──', '── geri yüklendi · {date} · oturum aşağıda devam ediyor ──'],
 

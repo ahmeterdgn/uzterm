@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ClockArrowLeft, Columns2, Gauge, Globe, Plus, Power, Rows2, Settings, SquareTerminal, Users, LayoutGrid } from 'lucide-react'
+import { Archive, ClockArrowLeft, Columns2, Gauge, Globe, Maximize2, Plus, Power, Rows2, Search, Settings, SquareTerminal, Users, LayoutGrid } from 'lucide-react'
+import { terms } from '../lib/terms'
 import { uz } from '../api'
-import { applyLayout, closeOverlay, focusPane, openOverlay, openTab, paneCwd, paneProfile, paneTitle, setView, splitPane, updateSettings, useApp } from '../store/app'
+import { activePaneId, applyLayout, closeOverlay, toggleZoomPane, focusPane, openOverlay, openTab, paneCwd, paneProfile, paneTitle, setView, splitPane, updateSettings, useApp } from '../store/app'
 import { resumeLaunch } from '../lib/launch'
 import { ago, baseName } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
@@ -52,6 +53,19 @@ export function CommandPalette() {
       { id: 'tab', group: t('palette.cmd'), label: t('tab.new'), icon: <Plus size={15} />, keys: '⌘T', run: () => openTab() },
       { id: 'right', group: t('palette.cmd'), label: t('pane.splitRight'), icon: <Columns2 size={15} />, keys: '⌘D', run: () => splitPane('right') },
       { id: 'down', group: t('palette.cmd'), label: t('pane.splitDown'), icon: <Rows2 size={15} />, keys: '⇧⌘D', run: () => splitPane('down') },
+      { id: 'zoom', group: t('palette.cmd'), label: t('pane.zoom'), icon: <Maximize2 size={15} />, keys: '⇧⌘↩', run: () => toggleZoomPane() },
+      {
+        id: 'find',
+        group: t('palette.cmd'),
+        label: t('find.open'),
+        icon: <Search size={15} />,
+        keys: '⌘F',
+        run: () => {
+          const pane = activePaneId()
+          setView('terminal')
+          if (pane) setTimeout(() => terms.get(pane)?.openFind(), 0)
+        }
+      },
       { id: 'vault', group: t('palette.cmd'), label: t('vault.title'), icon: <Archive size={15} />, keys: '⇧⌘O', run: () => setView('vault') },
       { id: 'usage', group: t('palette.cmd'), label: t('usage.title'), icon: <Gauge size={15} />, keys: '⇧⌘U', run: () => setView('usage') },
       { id: 'accounts', group: t('palette.cmd'), label: t('acc.title'), icon: <Users size={15} />, keys: '⇧⌘A', run: () => setView('accounts') },

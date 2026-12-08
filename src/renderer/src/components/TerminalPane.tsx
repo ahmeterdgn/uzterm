@@ -6,7 +6,6 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { SearchAddon } from '@xterm/addon-search'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import '@xterm/xterm/css/xterm.css'
-import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { shellQuote } from '@shared/lines'
 import type { AttachReply } from '@shared/protocol'
 import { uz } from '../api'
@@ -24,6 +23,7 @@ function paneTheme(s: Settings, systemDark: boolean) {
 }
 import { t, useLang } from '../lib/i18n'
 import { isAppShortcut } from '../lib/keys'
+import { FindBar } from './FindBar'
 
 interface Props {
   paneId: string
@@ -46,8 +46,10 @@ export function TerminalPane({ paneId, visible, active }: Props) {
   const [failed, setFailed] = useState<string | null>(null)
   const [findOpen, setFindOpen] = useState(false)
   const [findText, setFindText] = useState('')
+  const [findKey, setFindKey] = useState(0)
+  const findOpenRef = useRef(false)
+  const findStep = useRef<((dir: 1 | -1) => void) | null>(null)
   const [flash, setFlash] = useState(false)
-  const findInput = useRef<HTMLInputElement>(null)
 
   // One xterm per pane for its whole life.
   useEffect(() => {
@@ -166,8 +168,16 @@ export function TerminalPane({ paneId, visible, active }: Props) {
         return sid() || ''
       },
       openFind: () => {
+        // A one-line selection is what you most likely want to find.
+        const sel = term.getSelection()
+        if (sel && !sel.includes('\n') && sel.length <= 200) setFindText(sel)
+        findOpenRef.current = true
         setFindOpen(true)
-        requestAnimationFrame(() => findInput.current?.select())
+        setFindKey((k) => k + 1)
+      },
+      findStep: (dir) => {
+        if (findOpenRef.current && findStep.current) findStep.current(dir)
+        else h.openFind()
       },
       refit: () => safeFit()
     }
@@ -290,14 +300,11 @@ export function TerminalPane({ paneId, visible, active }: Props) {
     requestAnimationFrame(() => h.refit())
   }, [settings, systemDark])
 
-  const find = (dir: 1 | -1, text = findText) => {
-    const s = handle.current?.search
-    if (!s || !text) return
-    const opts = {
-      decorations: { matchBackground: '#5B8CFF44', activeMatchBackground: '#FBBF24AA', matchOverviewRuler: '#5B8CFF', activeMatchColorOverviewRuler: '#FBBF24' }
-    }
-    if (dir === 1) s.findNext(text, opts)
-    else s.findPrevious(text, opts)
+  const closeFind = () => {
+    findOpenRef.current = false
+    setFindOpen(false)
+    handle.current?.search.clearDecorations()
+    handle.current?.term.focus()
   }
 
   const onDrop = (e: React.DragEvent) => {
@@ -321,43 +328,8 @@ export function TerminalPane({ paneId, visible, active }: Props) {
       <div className="term-host" ref={host} />
       {!ready && !failed && <div className="term-connecting">{t('pane.connecting')}</div>}
       {failed && <div className="term-connecting error">{failed}</div>}
-      {findOpen && (
-        <div className="find-bar" onMouseDown={(e) => e.stopPropagation()}>
-          <input
-            ref={findInput}
-            value={findText}
-            placeholder={t('pane.find')}
-            spellCheck={false}
-            onChange={(e) => {
-              setFindText(e.target.value)
-              find(1, e.target.value)
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') find(e.shiftKey ? -1 : 1)
-              if (e.key === 'Escape') {
-                setFindOpen(false)
-                handle.current?.search.clearDecorations()
-                handle.current?.term.focus()
-              }
-            }}
-          />
-          <button className="icon-btn" onClick={() => find(-1)}>
-            <ArrowUp size={14} />
-          </button>
-          <button className="icon-btn" onClick={() => find(1)}>
-            <ArrowDown size={14} />
-          </button>
-          <button
-            className="icon-btn"
-            onClick={() => {
-              setFindOpen(false)
-              handle.current?.search.clearDecorations()
-              handle.current?.term.focus()
-            }}
-          >
-            <X size={14} />
-          </button>
-        </div>
+      {findOpen && handle.current && (
+        <FindBar search={handle.current.search} text={findText} onText={setFindText} onClose={closeFind} focusKey={findKey} stepRef={findStep} />
       )}
     </div>
   )

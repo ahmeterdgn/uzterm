@@ -597,6 +597,7 @@ body.resizing-row * {
   display: none;
 }
 .tab {
+  -webkit-app-region: no-drag;
   position: relative;
   display: flex;
   align-items: center;
@@ -723,24 +724,85 @@ body.resizing-row * {
 }
 .find-bar {
   position: absolute;
-  top: 8px;
-  right: 16px;
-  z-index: 5;
+  top: 10px;
+  right: 18px;
+  z-index: 6;
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 4px;
-  border-radius: 9px;
-  background: var(--bg-elev2);
-  box-shadow: var(--shadow);
+  height: 36px;
+  padding: 0 4px 0 10px;
+  border-radius: 11px;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--bg-elev2) 92%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow), 0 0 0 4px color-mix(in srgb, var(--accent) 9%, transparent);
+  animation: find-in 0.14s ease-out;
+}
+@keyframes find-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.find-bar.bad {
+  border-color: color-mix(in srgb, var(--danger) 70%, transparent);
+}
+.find-icon {
+  flex: none;
+  color: var(--faint);
 }
 .find-bar input {
-  width: 200px;
-  height: 26px;
+  width: 220px;
+  height: 28px;
   border: 0;
   outline: 0;
-  padding: 0 8px;
+  padding: 0 6px;
   background: transparent;
+  color: var(--text);
+  font-size: 13px;
+}
+.find-count {
+  min-width: 52px;
+  padding-right: 4px;
+  text-align: right;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.find-count.none {
+  color: var(--danger);
+}
+.find-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--line);
+}
+.find-opt {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.find-opt:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.find-opt.on {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.find-bar .icon-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
 }
 
 .tab-layer {
@@ -814,6 +876,13 @@ body.resizing-row * {
 .pane-header-actions {
   display: flex;
   opacity: 0;
+}
+.pane-header.zoomed {
+  box-shadow: inset 0 2px 0 var(--accent);
+  color: var(--text);
+}
+.pane-unzoom {
+  color: var(--accent);
 }
 .pane-header:hover .pane-header-actions {
   opacity: 1;

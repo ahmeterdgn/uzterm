@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { LayoutGrid, PanelLeft, Plus, X } from 'lucide-react'
+import { LayoutGrid, PanelLeft, Plus, Search, X } from 'lucide-react'
+import { uz } from '../api'
+import { terms } from '../lib/terms'
 import type { TabState } from '@shared/types'
 import { InlineEdit } from './InlineEdit'
 import { endPaneDrag, usePaneDrag } from '../lib/paneDrag'
-import { applyLayout, closeTab, movePaneTo, renamePane, renameTab, moveTab, openOverlay, openTab, paneMeta, paneProfile, paneTitle, selectTab, updateSettings, useApp, type AppState, type LayoutPreset } from '../store/app'
+import { activePaneId, applyLayout, closeTab, movePaneTo, renamePane, renameTab, moveTab, openOverlay, openTab, paneMeta, paneProfile, paneTitle, selectTab, setView, updateSettings, useApp, type AppState, type LayoutPreset } from '../store/app'
 import { paneIds } from '../lib/layout'
 import { t, useLang } from '../lib/i18n'
 import { paneStatus, StatusDot, type PaneStatus } from './bits'
@@ -169,11 +171,17 @@ export function TabBar() {
   const platform = useApp((s) => s.platform)
   const view = useApp((s) => s.view)
   return (
-    <header className={`titlebar drag${sidebarHidden && platform === 'darwin' ? ' inset' : ''}`}>
+    <header
+      className={`titlebar drag${sidebarHidden && platform === 'darwin' ? ' inset' : ''}`}
+      onDoubleClick={(e) => {
+        // The empty parts behave like a native title bar: double-click zooms the window.
+        if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains('tabs')) uz.app.titleDoubleClick()
+      }}
+    >
       <button className="icon-btn no-drag sidebar-toggle" title="⌘B" onClick={() => void updateSettings({ sidebarHidden: !sidebarHidden })}>
         <PanelLeft size={15} />
       </button>
-      <div className="tabs no-drag" onDoubleClick={(e) => e.target === e.currentTarget && openTab()}>
+      <div className="tabs">
         {tabs.map((tab, i) => (
           <Tab key={tab.id} tab={tab} index={i} active={tab.id === activeTab && view === 'terminal'} />
         ))}
@@ -182,6 +190,18 @@ export function TabBar() {
         </button>
       </div>
       <div className="titlebar-right no-drag">
+        <button
+          className="icon-btn"
+          title={`${t('find.open')} ⌘F`}
+          onClick={() => {
+            const pane = activePaneId()
+            if (!pane) return
+            setView('terminal')
+            terms.get(pane)?.openFind()
+          }}
+        >
+          <Search size={15} />
+        </button>
         <LayoutPicker />
         <button className="btn ghost small" onClick={() => openOverlay({ type: 'newAgent' })}>
           <Plus size={13} />

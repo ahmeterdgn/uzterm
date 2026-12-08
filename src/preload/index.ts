@@ -56,6 +56,7 @@ const api = {
     projects: () => invoke('app:projects'),
     pickFolder: (start?: string) => invoke('app:pickFolder', start),
     pickImage: () => invoke('app:pickImage'),
+    titleDoubleClick: () => ipcRenderer.send('win:titleDoubleClick'),
     readImage: (p: string) => invoke('app:readImage', p),
     exists: (p: string) => invoke('app:exists', p),
     openExternal: (url: string) => invoke('app:openExternal', url),

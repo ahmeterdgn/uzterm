@@ -329,7 +329,7 @@ export function splitPane(dir: 'right' | 'down', spec?: Partial<PaneSpec>, targe
   const from = target || tab.activePane
   const { paneId } = makePane({ ...spec, cwd: spec?.cwd || paneCwd(from, s) }, label)
   set((st) => ({
-    tabs: st.tabs.map((t) => (t.id === tab.id ? { ...t, root: split(t.root, from, paneId, dir === 'right' ? 'row' : 'column'), activePane: paneId } : t)),
+    tabs: st.tabs.map((t) => (t.id === tab.id ? { ...t, root: split(t.root, from, paneId, dir === 'right' ? 'row' : 'column'), activePane: paneId, zoomed: undefined } : t)),
     activeTab: tab.id,
     view: 'terminal',
     overlay: null
@@ -358,7 +358,7 @@ export function applyLayout(preset: LayoutPreset): void {
   const leaf = (id: string): PaneNode => ({ type: 'pane', id })
   const line = (dir: 'row' | 'column'): PaneNode => ({ type: 'split', id: uid(), dir, children: ids.map(leaf), sizes: ids.map(() => 1) })
   const root = preset === 'rows2' ? line('column') : preset === 'cols2' || preset === 'cols3' ? line('row') : grid(ids)
-  set((st) => ({ tabs: st.tabs.map((t) => (t.id === tab.id ? { ...t, root } : t)), view: 'terminal', overlay: null }))
+  set((st) => ({ tabs: st.tabs.map((t) => (t.id === tab.id ? { ...t, root, zoomed: undefined } : t)), view: 'terminal', overlay: null }))
 }
 
 export function launchIn(where: Where, spec: Partial<PaneSpec>, label?: string): string | undefined {
@@ -449,7 +449,7 @@ export function focusPane(paneId: string): void {
     const attention = { ...s.attention }
     delete attention[paneId]
     return {
-      tabs: s.tabs.map((t) => (t.id === tab.id ? { ...t, activePane: paneId } : t)),
+      tabs: s.tabs.map((t) => (t.id === tab.id ? { ...t, activePane: paneId, zoomed: t.zoomed && paneId } : t)),
       activeTab: tab.id,
       view: 'terminal',
       attention
@@ -614,7 +614,7 @@ export function movePaneTo(src: string, target: string, zone: DropZone): void {
           if (t.id !== from.id && t.id !== to.id) return t
           const root = swapPanes(t.root, src, target)
           const ids = paneIds(root)
-          return { ...t, root, activePane: ids.includes(src) ? src : ids.includes(t.activePane) ? t.activePane : ids[0] }
+          return { ...t, root, zoomed: undefined, activePane: ids.includes(src) ? src : ids.includes(t.activePane) ? t.activePane : ids[0] }
         }),
         activeTab: to.id
       }
@@ -625,12 +625,29 @@ export function movePaneTo(src: string, target: string, zone: DropZone): void {
       .map((t) => {
         if (t.id !== from.id) return t
         const root = remove(t.root, src)
-        return root ? { ...t, root, activePane: t.activePane === src ? paneIds(root)[0] : t.activePane } : null
+        return root ? { ...t, root, zoomed: undefined, activePane: t.activePane === src ? paneIds(root)[0] : t.activePane } : null
       })
       .filter((t): t is TabState => !!t)
-      .map((t) => (t.id === to.id ? { ...t, root: split(t.root, target, src, dir, before), activePane: src } : t))
+      .map((t) => (t.id === to.id ? { ...t, root: split(t.root, target, src, dir, before), activePane: src, zoomed: undefined } : t))
     return { tabs, activeTab: to.id }
   })
+}
+
+/** The pane a tab shows over its whole area, if that pane is still in it. */
+export function zoomedPane(tab: TabState): string | undefined {
+  if (!tab.zoomed) return undefined
+  const ids = paneIds(tab.root)
+  return ids.length > 1 && ids.includes(tab.zoomed) ? tab.zoomed : undefined
+}
+
+/** Shows a pane over its whole tab, or brings the layout back. Nothing is resized for good. */
+export function toggleZoomPane(paneId: string | undefined = activePaneId()): void {
+  if (!paneId) return
+  const tab = tabOfPane(paneId)
+  if (!tab || paneIds(tab.root).length < 2) return
+  const zoomed = zoomedPane(tab) === paneId ? undefined : paneId
+  set((s) => ({ tabs: s.tabs.map((t) => (t.id === tab.id ? { ...t, zoomed, activePane: paneId } : t)), activeTab: tab.id, view: 'terminal' }))
+  focusTerminal(paneId)
 }
 
 export function renameTab(tabId: string, label: string): void {

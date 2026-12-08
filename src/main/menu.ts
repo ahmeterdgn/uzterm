@@ -22,9 +22,12 @@ const T = {
     closePane: 'Close Pane',
     closeTab: 'Close Tab',
     renamePane: 'Rename Pane…',
+    zoomPane: 'Maximize Pane',
     relax: 'Lower Priority of This Pane',
     edit: 'Edit',
     find: 'Find…',
+    findNext: 'Find Next',
+    findPrev: 'Find Previous',
     clear: 'Clear',
     view: 'View',
     palette: 'Command Palette…',
@@ -62,9 +65,12 @@ const T = {
     closePane: 'Paneli Kapat',
     closeTab: 'Sekmeyi Kapat',
     renamePane: 'Paneli Yeniden Adlandır…',
+    zoomPane: 'Paneli Büyüt',
     relax: 'Bu Panelin Önceliğini Düşür',
     edit: 'Düzen',
     find: 'Bul…',
+    findNext: 'Sonrakini Bul',
+    findPrev: 'Öncekini Bul',
     clear: 'Temizle',
     view: 'Görünüm',
     palette: 'Komut Paleti…',
@@ -120,6 +126,7 @@ export function buildMenu(lang: L, win: () => BrowserWindow | null, onQuitStop: 
         { type: 'separator' },
         item(t.splitRight, 'CmdOrCtrl+D', 'splitRight'),
         item(t.splitDown, 'CmdOrCtrl+Shift+D', 'splitDown'),
+        item(t.zoomPane, 'CmdOrCtrl+Shift+Return', 'zoomPane'),
         {
           label: t.layout,
           submenu: [
@@ -150,6 +157,8 @@ export function buildMenu(lang: L, win: () => BrowserWindow | null, onQuitStop: 
         { role: 'selectAll' },
         { type: 'separator' },
         item(t.find, 'CmdOrCtrl+F', 'find'),
+        item(t.findNext, 'CmdOrCtrl+G', 'findNext'),
+        item(t.findPrev, 'CmdOrCtrl+Shift+G', 'findPrev'),
         item(t.clear, 'CmdOrCtrl+K', 'clear')
       ]
     },

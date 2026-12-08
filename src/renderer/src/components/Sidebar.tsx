@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { uz } from '../api'
 import { Archive, ChevronRight, Folder, FolderClosed, FolderPlus, Gauge, LayoutGrid, Plus, Settings as Cog, SquareTerminal, Users, X } from 'lucide-react'
 import {
   closePane,
@@ -355,7 +356,7 @@ export function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <div className="sidebar-top drag">
+      <div className="sidebar-top drag" onDoubleClick={(e) => e.target === e.currentTarget && uz.app.titleDoubleClick()}>
         <div className="brand no-drag" onClick={() => openOverlay({ type: 'about' })}>
           <Logo size={22} />
           <Wordmark />

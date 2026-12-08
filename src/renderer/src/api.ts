@@ -69,6 +69,8 @@ export interface Uz {
     projects(): Promise<RecentProject[]>
     pickFolder(start?: string): Promise<string | null>
     pickImage(): Promise<string | null>
+    /** Zooms (or minimizes) the window like a double-click on a native title bar. */
+    titleDoubleClick(): void
     readImage(p: string): Promise<Uint8Array | null>
     exists(p: string): Promise<boolean>
     openExternal(url: string): Promise<void>

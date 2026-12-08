@@ -24,6 +24,8 @@ export interface TermHandle {
   search: SearchAddon
   sessionId: string
   openFind(): void
+  /** Next (1) or previous (-1) match; opens the find bar if it is closed. */
+  findStep(dir: 1 | -1): void
   refit(): void
 }
 
