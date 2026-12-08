@@ -30,9 +30,13 @@ In UzTerm the shells don't belong to the window. A small background service owns
 
 - **Sessions that outlive the window.** Close the window, quit, crash, update or reboot: tabs, splits, scrollback and working folders come back. Agents that were running are resumed with their conversation id (`claude --resume …`, `codex resume …`).
 - **Every account, side by side.** Each Claude Code account is its own config folder, so you can run Personal, Work and Client next to each other in the same window. Codex (ChatGPT) accounts, plain shells and custom commands too. *Add account* creates the folder, opens a tab to log in and, if you like, adds a shell command such as `claude-work` to `~/.zshrc`.
+- **Move a conversation to another account, any time.** One click on a pane's account (or `⇧⌘S`) and the conversation stops there and picks up on the account you choose, with all its history, in the same pane. No need to wait for a limit. Turn on **auto switch** and a Claude Code conversation that stops on an account past the usage you set moves to the account with the most room by itself; if the limit cut it off mid-task, it is told to carry on.
+- **Fork a conversation.** `⇧⌘K` opens a copy of a Claude Code conversation beside it, on the same or another account, to try another approach while the original goes on.
 - **Limits at a glance.** The 5-hour and weekly limits of every account, live: in the sidebar, in the status bar and on the Usage page, with reset times and the tokens used on this Mac. Pick the account with headroom before you start.
 - **Session vault.** Every conversation of every account in one searchable list (titles, prompts, folders). Read it, then **Resume**, **Resume in split**, **Fork** or export it as Markdown.
-- **Agent-aware.** Each pane knows which account and agent runs in it and whether it is working or waiting for you. You get a notification when an agent finishes. The sidebar groups sessions by project.
+- **Agent-aware.** Each pane knows which account and agent runs in it and whether it is working or waiting for you. You get a notification when an agent finishes, and when it stops to ask for a permission or an answer (its dot turns red). The sidebar groups sessions by project.
+- **Folders in the sidebar.** Drag a session onto another to group them, drag folders into folders, reorder anything. Sessions that close stay in their folder: the folder's play button starts them again, resumes their conversations and opens the whole folder in one tab. `⇧⌘F` searches sessions by name, folder, account or conversation.
+- **Images for Claude.** Drop images or files on a terminal, paste files copied in Finder or a screenshot from the clipboard: they go in as a paste, so Claude Code and Codex attach them.
 - **Splits that stay out of your way.** Split right or down, or pick a 2, 3, 4 or 6 pane layout. Drag a pane by its header to move or swap it, or drop it on another tab. Double-click a pane header to give it the whole tab. Double-click any tab, pane or folder to rename it.
 - **Find in the terminal.** Live match count, match case, whole word and regex, with `⌘G` / `⇧⌘G` to step through.
 - **Updates itself.** New versions download in the background and install with one restart; your sessions keep running through it.
@@ -84,6 +88,8 @@ UzTerm finds the Claude Code and Codex accounts already on your Mac on first lau
 | Rename pane | `⇧⌘R` | Clear | `⌘K` |
 | Maximize pane | `⇧⌘↩` | Find next / previous | `⌘G` `⇧⌘G` |
 | Close pane | `⌘W` | Font size | `⌘=` `⌘-` `⌘0` |
+| Switch account | `⇧⌘S` | Fork conversation | `⇧⌘K` |
+| Search sessions | `⇧⌘F` | | |
 
 ## How it works
 
@@ -96,7 +102,7 @@ UzTerm finds the Claude Code and Codex accounts already on your Mac on first lau
 
 ## Privacy
 
-No account, no telemetry, no analytics. UzTerm makes two kinds of requests on its own. One is the update check: it asks GitHub for the latest UzTerm release every few hours, without sending anything about you or your Mac. The other is the limits check for Claude accounts. It goes straight from your Mac to Anthropic with that account's own login, which is read from the macOS keychain and never stored or sent anywhere else. Codex limits are read from local session files. Your conversations stay where Claude Code and Codex keep them, and the vault only reads them.
+No account, no telemetry, no analytics. UzTerm makes two kinds of requests on its own. One is the update check: it asks GitHub for the latest UzTerm release every few hours, without sending anything about you or your Mac. The other is the limits check for Claude accounts. It goes straight from your Mac to Anthropic with that account's own login, which is read from the macOS keychain and never stored or sent anywhere else. Codex limits are read from local session files. Your conversations stay where Claude Code and Codex keep them, and the vault only reads them. Moving or forking a conversation to another account copies its file between the two accounts' folders on your Mac.
 
 ## Build from source
 
@@ -140,9 +146,13 @@ UzTerm'de kabuklar pencereye ait değil. Onları küçük bir arka plan servisi 
 
 - **Pencereden uzun yaşayan oturumlar.** Pencereyi kapat, uygulamadan çık, çöksün, güncelle ya da yeniden başlat: sekmeler, bölünmüş paneller, çıktılar ve çalışma klasörleri geri gelir. Çalışan ajanlar sohbet kimlikleriyle devam ettirilir (`claude --resume …`, `codex resume …`).
 - **Tüm hesapların yan yana.** Her Claude Code hesabı kendi ayar klasörüdür; Kişisel, İş ve Müşteri hesaplarını aynı pencerede yan yana çalıştırırsın. Codex (ChatGPT) hesapları, düz kabuklar ve özel komutlar da olur. *Hesap ekle* klasörü oluşturur, giriş yapman için bir sekme açar, istersen `~/.zshrc`'ye `claude-is` gibi bir komut ekler.
+- **Konuşmayı her an başka bir hesaba taşı.** Paneldeki hesap adına tek tık (ya da `⇧⌘S`): konuşma orada durur ve seçtiğin hesapta tüm geçmişiyle, aynı panelde devam eder. Limitin dolmasını beklemen gerekmez. **Otomatik geçişi** açarsan, belirlediğin dolulukları geçmiş bir hesapta duran Claude Code konuşması en çok yeri kalan hesaba kendiliğinden geçer; limit işi yarıda kestiyse devam etmesi söylenir.
+- **Konuşmayı çatalla.** `⇧⌘K` bir Claude Code konuşmasının kopyasını aynı ya da başka bir hesapta yanında açar; asıl konuşma sürerken başka bir yol dene.
 - **Limitler tek bakışta.** Her hesabın 5 saatlik ve haftalık limiti, canlı: kenar çubuğunda, durum çubuğunda ve Kullanım sayfasında; sıfırlanma zamanları ve bu Mac'te harcanan token'larla. Başlamadan önce limiti boş olan hesabı seç.
 - **Oturum kasası.** Tüm hesapların tüm sohbetleri tek, aranabilir bir listede (başlık, istem, klasör). Oku, sonra **Devam et**, **Bölünmüş panelde devam et**, **Kopyasını başlat** ya da Markdown olarak dışa aktar.
-- **Ajanları tanır.** Her panel içinde hangi hesabın ve ajanın çalıştığını, çalışıyor mu yoksa seni mi bekliyor bilir. Bir ajan işini bitirince bildirim gelir. Kenar çubuğu oturumları projeye göre gruplar.
+- **Ajanları tanır.** Her panel içinde hangi hesabın ve ajanın çalıştığını, çalışıyor mu yoksa seni mi bekliyor bilir. Bir ajan işini bitirince ve izin ya da cevap istemek için durunca bildirim gelir (noktası kırmızı olur). Kenar çubuğu oturumları projeye göre gruplar.
+- **Kenar çubuğunda klasörler.** Gruplamak için bir oturumu diğerinin üstüne sürükle, klasörleri klasörlerin içine at, her şeyi sırala. Kapanan oturumlar klasöründe kalır: klasörün oynat butonu onları yeniden başlatır, konuşmalarını devam ettirir ve tüm klasörü tek sekmede açar. `⇧⌘F` oturumlarda ada, klasöre, hesaba ya da konuşmaya göre arar.
+- **Claude için görseller.** Görselleri ya da dosyaları terminale bırak, Finder'da kopyaladığın dosyaları ya da panodaki ekran görüntüsünü yapıştır: yapıştırma olarak gider, Claude Code ve Codex onları ek olarak alır.
 - **Ayak altında dolaşmayan bölmeler.** Sağa ya da aşağı böl, ya da 2, 3, 4, 6 panelli bir yerleşim seç. Paneli başlığından sürükleyip taşı, yer değiştir ya da başka bir sekmeye bırak. Panel başlığına çift tıkla, sekmenin tamamını kaplasın. Sekmeye, panele ya da klasöre çift tıkla, adını değiştir.
 - **Terminalde arama.** Canlı eşleşme sayısı, büyük/küçük harf, tam kelime ve regex; `⌘G` / `⇧⌘G` ile sonrakine, öncekine geç.
 - **Kendini günceller.** Yeni sürümler arka planda iner, tek bir yeniden başlatmayla kurulur; oturumların bu sırada çalışmaya devam eder.
@@ -194,6 +204,8 @@ UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bu
 | Paneli yeniden adlandır | `⇧⌘R` | Temizle | `⌘K` |
 | Paneli büyüt | `⇧⌘↩` | Sonrakini / öncekini bul | `⌘G` `⇧⌘G` |
 | Paneli kapat | `⌘W` | Yazı boyutu | `⌘=` `⌘-` `⌘0` |
+| Hesap değiştir | `⇧⌘S` | Konuşmayı çatalla | `⇧⌘K` |
+| Oturumlarda ara | `⇧⌘F` | | |
 
 ## Nasıl çalışır?
 
@@ -206,7 +218,7 @@ UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bu
 
 ## Gizlilik
 
-Hesap yok, telemetri yok, analitik yok. UzTerm kendi başına iki tür istek yapar. Biri güncelleme denetimidir: birkaç saatte bir GitHub'a en son UzTerm sürümünü sorar, senin ya da Mac'in hakkında hiçbir şey göndermez. Diğeri Claude hesaplarının limit sorgusudur: doğrudan Mac'inden Anthropic'e, o hesabın kendi girişiyle gider. Giriş bilgisi macOS anahtar zincirinden okunur, hiçbir yerde saklanmaz ve başka hiçbir yere gönderilmez. Codex limitleri yerel oturum dosyalarından okunur. Sohbetlerin Claude Code ve Codex'in tuttuğu yerde kalır, kasa onları yalnızca okur.
+Hesap yok, telemetri yok, analitik yok. UzTerm kendi başına iki tür istek yapar. Biri güncelleme denetimidir: birkaç saatte bir GitHub'a en son UzTerm sürümünü sorar, senin ya da Mac'in hakkında hiçbir şey göndermez. Diğeri Claude hesaplarının limit sorgusudur: doğrudan Mac'inden Anthropic'e, o hesabın kendi girişiyle gider. Giriş bilgisi macOS anahtar zincirinden okunur, hiçbir yerde saklanmaz ve başka hiçbir yere gönderilmez. Codex limitleri yerel oturum dosyalarından okunur. Sohbetlerin Claude Code ve Codex'in tuttuğu yerde kalır, kasa onları yalnızca okur. Bir konuşmayı başka bir hesaba taşımak ya da orada çatallamak, dosyasını Mac'indeki iki hesap klasörü arasında kopyalar.
 
 ## Kaynaktan derleme
 
