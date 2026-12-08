@@ -313,9 +313,9 @@ export function transcriptMarkdown(title: string, entries: TranscriptEntry[]): s
   const lines = [`# ${title}`, '']
   for (const e of entries) {
     const when = e.ts ? ` · ${new Date(e.ts).toLocaleString()}` : ''
-    if (e.role === 'user') lines.push(`## 🧑 You${when}`, '', e.text, '')
-    else if (e.role === 'assistant') lines.push(`## ✦ Assistant${when}`, '', e.text, '')
-    else if (e.role === 'tool') lines.push(`> 🔧 \`${e.text.replace(/`/g, "'")}\``, '')
+    if (e.role === 'user') lines.push(`## You${when}`, '', e.text, '')
+    else if (e.role === 'assistant') lines.push(`## Assistant${when}`, '', e.text, '')
+    else if (e.role === 'tool') lines.push(`> Tool: \`${e.text.replace(/`/g, "'")}\``, '')
     else lines.push(`> ${e.text}`, '')
   }
   return lines.join('\n')
