@@ -17,6 +17,7 @@ import type {
   VaultSession,
   Workspace
 } from '@shared/types'
+import type { ToolAsk, ToolReply } from '@shared/agentTools'
 
 export interface BootInfo {
   settings: Settings
@@ -53,6 +54,10 @@ export interface Uz {
     handoff(kind: 'claude' | 'codex', sessionId: string, from: string, to: string): Promise<string>
     /** What each conversation has used so far, keyed by its session id (null when its transcript is not found). */
     spend(list: { kind: AgentKind; sessionId: string; home?: string }[]): Promise<Record<string, AgentSpend | null>>
+  }
+  tools: {
+    onAsk(cb: (id: number, req: ToolAsk) => void): () => void
+    reply(id: number, r: ToolReply): Promise<void>
   }
   telegram: {
     state(): Promise<TelegramState>

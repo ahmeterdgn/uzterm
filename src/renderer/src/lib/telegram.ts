@@ -13,11 +13,11 @@ import { paneStatus, resetText, windowLabel } from '../components/bits'
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 /** Every pane in tab order, numbered from 1 for the chat. */
-function orderedPanes(): string[] {
+export function orderedPanes(): string[] {
   return useApp.getState().tabs.flatMap((tab) => paneIds(tab.root))
 }
 
-function findPane(arg: string): string | undefined {
+export function findPane(arg: string): string | undefined {
   const list = orderedPanes()
   const n = Number(arg)
   if (Number.isInteger(n) && n >= 1 && n <= list.length) return list[n - 1]
@@ -78,7 +78,7 @@ function screenMessage(paneId: string): TelegramOut {
   }
 }
 
-function sendKeys(paneId: string, data: string): boolean {
+export function sendKeys(paneId: string, data: string): boolean {
   const sid = useApp.getState().panes[paneId]?.sessionId
   if (!sid || !paneMeta(paneId)?.alive) return false
   uz.pty.input(sid, data)
@@ -86,7 +86,7 @@ function sendKeys(paneId: string, data: string): boolean {
 }
 
 /** Types text into a pane and presses Enter, the way a paste would. */
-function typeInto(paneId: string, text: string): boolean {
+export function typeInto(paneId: string, text: string): boolean {
   const body = text.includes('\n') ? `\x1b[200~${text}\x1b[201~` : text
   if (!sendKeys(paneId, body)) return false
   setTimeout(() => sendKeys(paneId, '\r'), 150)

@@ -28,6 +28,10 @@ const api = {
     handoff: (kind: string, sessionId: string, from: string, to: string) => invoke('agent:handoff', kind, sessionId, from, to),
     spend: (list: { kind: string; sessionId: string; home?: string }[]) => invoke('agent:spend', list)
   },
+  tools: {
+    onAsk: (cb: (id: number, req: unknown) => void) => on('tools:ask', cb),
+    reply: (id: number, r: unknown) => invoke('tools:reply', id, r)
+  },
   telegram: {
     state: () => invoke('telegram:state'),
     ready: () => invoke('telegram:ready'),

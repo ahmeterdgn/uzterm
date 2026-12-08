@@ -13,7 +13,8 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'src/main/index.ts'),
           daemon: resolve(__dirname, 'src/daemon/index.ts'),
-          vaultWorker: resolve(__dirname, 'src/main/vault/worker.ts')
+          vaultWorker: resolve(__dirname, 'src/main/vault/worker.ts'),
+          mcp: resolve(__dirname, 'src/main/mcp.ts')
         }
       }
     }

@@ -350,6 +350,8 @@ export interface Settings {
   telegramScreen: boolean
   /** Let the chat type into terminals (replies, /yaz, buttons). */
   telegramControl: boolean
+  /** Agents in UzTerm get tools to see and use its panes (MCP). */
+  agentTools: boolean
   /** Download new versions in the background; they install on the next restart. */
   autoUpdate: boolean
   sidebarWidth: number
@@ -401,6 +403,7 @@ export const DEFAULT_SETTINGS: Settings = {
   telegramAway: true,
   telegramScreen: true,
   telegramControl: true,
+  agentTools: true,
   autoUpdate: true,
   sidebarWidth: 260,
   sidebarHidden: false,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FolderOpen, FolderPlus, Power, RotateCw, ScrollText, Send, Settings as Cog, X } from 'lucide-react'
+import { Bell, Bot, FolderOpen, FolderPlus, Palette, Power, RotateCw, ScrollText, Send, Server, Settings as Cog, SlidersHorizontal, SquareTerminal, X } from 'lucide-react'
 import type { DaemonStatus, Settings } from '@shared/types'
 import { uz } from '../api'
 import { updateSettings, useApp } from '../store/app'
@@ -9,11 +9,14 @@ import { UzmoonApps } from './UzmoonApps'
 import { bytesKiB, clock, tildify } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
 
-function Toggle({ k, label }: { k: keyof Settings; label: string }) {
+function Toggle({ k, label, hint }: { k: keyof Settings; label: string; hint?: string }) {
   const v = useApp((s) => s.settings[k]) as boolean
   return (
     <label className="toggle-row">
-      <span>{label}</span>
+      <span>
+        {label}
+        {hint && <small>{hint}</small>}
+      </span>
       <button className={`toggle${v ? ' on' : ''}`} onClick={() => void updateSettings({ [k]: !v } as Partial<Settings>)}>
         <span />
       </button>
@@ -161,22 +164,205 @@ function UpdatesCard() {
   )
 }
 
-export function SettingsView() {
-  useLang()
+type Group = 'general' | 'appearance' | 'terminal' | 'agents' | 'notify' | 'system'
+
+const GROUPS: { id: Group; icon: React.ReactNode }[] = [
+  { id: 'general', icon: <SlidersHorizontal size={15} /> },
+  { id: 'appearance', icon: <Palette size={15} /> },
+  { id: 'terminal', icon: <SquareTerminal size={15} /> },
+  { id: 'agents', icon: <Bot size={15} /> },
+  { id: 'notify', icon: <Bell size={15} /> },
+  { id: 'system', icon: <Server size={15} /> }
+]
+
+/** The group last open, so coming back to Settings lands where you were. */
+let lastGroup: Group = 'general'
+
+function GeneralGroup() {
   const s = useApp((st) => st.settings)
   const home = useApp((st) => st.home)
+  return (
+    <>
+      <section className="set-card">
+        <Row label={t('set.lang')}>
+          <div className="segmented small">
+            {(['auto', 'tr', 'en'] as const).map((l) => (
+              <button key={l} className={s.lang === l ? 'on' : ''} onClick={() => void updateSettings({ lang: l })}>
+                {l === 'auto' ? t('set.lang.auto') : l === 'tr' ? 'Türkçe' : 'English'}
+              </button>
+            ))}
+          </div>
+        </Row>
+        <Toggle k="confirmClose" label={t('set.confirmClose')} />
+      </section>
+
+      <section className="set-card">
+        <h3>{t('set.projects')}</h3>
+        <p className="muted small">{t('set.projectsHint')}</p>
+        <div className="folder-list">
+          {(s.devFolders.length ? s.devFolders : ['~/Desktop/devs', '~/Projects', '~/Developer', '~/code']).map((f) => (
+            <div key={f} className={`folder-item${s.devFolders.length ? '' : ' default'}`}>
+              <FolderOpen size={13} /> <span>{tildify(f, home)}</span>
+              {s.devFolders.length > 0 && (
+                <button className="icon-btn" onClick={() => void updateSettings({ devFolders: s.devFolders.filter((x) => x !== f) })}>
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        <button
+          className="btn ghost small"
+          onClick={async () => {
+            const p = await uz.app.pickFolder(home)
+            if (p && !s.devFolders.includes(p)) void updateSettings({ devFolders: [...s.devFolders, p] })
+          }}
+        >
+          <FolderPlus size={13} /> {t('set.addFolder')}
+        </button>
+      </section>
+    </>
+  )
+}
+
+function TerminalGroup() {
+  const s = useApp((st) => st.settings)
+  const [shell, setShell] = useState(s.shell)
+  return (
+    <section className="set-card">
+      <Row label={t('set.shell')}>
+        <input className="input mono" value={shell} placeholder={t('set.shellPh')} onChange={(e) => setShell(e.target.value)} onBlur={() => void updateSettings({ shell: shell.trim() })} />
+      </Row>
+      <Row label={t('set.scrollback')}>
+        <input type="number" className="input small" min={1000} max={200000} step={1000} value={s.scrollback} onChange={(e) => void updateSettings({ scrollback: Math.max(1000, +e.target.value || 10000) })} />
+      </Row>
+      <Toggle k="copyOnSelect" label={t('set.copyOnSelect')} />
+      <Toggle k="optionIsMeta" label={t('set.optionMeta')} />
+    </section>
+  )
+}
+
+function AgentsGroup() {
+  const s = useApp((st) => st.settings)
+  return (
+    <>
+      <section className="set-card">
+        <Toggle k="autoResumeAgents" label={t('set.autoResume')} />
+        <Toggle k="agentTools" label={t('set.agentTools')} hint={t('set.agentToolsHint')} />
+      </section>
+
+      <section className="set-card">
+        <h3>{t('set.accountsCard')}</h3>
+        <Toggle k="autoSwitch" label={t('set.autoSwitch')} hint={t('set.autoSwitchHint')} />
+        {s.autoSwitch && (
+          <>
+            <Row label={t('set.autoSwitchAt')} hint={t('set.autoSwitchAtHint')}>
+              <input type="range" min={50} max={100} step={1} value={s.autoSwitchAt} onChange={(e) => void updateSettings({ autoSwitchAt: +e.target.value })} />
+              <span className="set-val">{t('pct', { n: s.autoSwitchAt })}</span>
+            </Row>
+            <Toggle k="autoSwitchContinue" label={t('set.autoSwitchContinue')} />
+          </>
+        )}
+      </section>
+    </>
+  )
+}
+
+function NotifyGroup() {
+  return (
+    <>
+      <section className="set-card">
+        <h3>{t('set.desktop')}</h3>
+        <Toggle k="notifyAgentDone" label={t('set.notify')} />
+        <Toggle k="notifyAgentWaiting" label={t('set.notifyWaiting')} />
+        <Toggle k="notifySound" label={t('set.notifySound')} />
+      </section>
+      <TelegramCard />
+    </>
+  )
+}
+
+function SystemGroup() {
   const [daemon, setDaemon] = useState<DaemonStatus | null>(null)
   const [restarting, setRestarting] = useState(false)
-  const [shell, setShell] = useState(s.shell)
   const appVersion = useApp((st) => st.update?.current)
-
   const loadStatus = () => void uz.daemon.status().then(setDaemon).catch(() => setDaemon(null))
   useEffect(() => {
     loadStatus()
     const h = setInterval(loadStatus, 5000)
     return () => clearInterval(h)
   }, [])
+  return (
+    <>
+      <UpdatesCard />
 
+      <section className="set-card">
+        <h3>{t('set.service')}</h3>
+        <p className="muted small">{t('set.serviceHint')}</p>
+        {daemon && (
+          <div className="service-stats">
+            <div>
+              <span>{t('set.service.sessions')}</span>
+              <b>{daemon.sessions}</b>
+            </div>
+            <div>
+              <span>{t('set.service.memory')}</span>
+              <b>{bytesKiB(daemon.rss)}</b>
+            </div>
+            <div>
+              <span>{t('set.service.since')}</span>
+              <b>{clock(daemon.startedAt)}</b>
+            </div>
+            <div>
+              <span>{t('set.service.pid')}</span>
+              <b>{daemon.pid}</b>
+            </div>
+            <div>
+              <span>v</span>
+              <b>{daemon.version}</b>
+            </div>
+          </div>
+        )}
+        <div className="service-actions">
+          <button
+            className="btn ghost small"
+            disabled={restarting}
+            title={t('set.service.restartHint')}
+            onClick={async () => {
+              setRestarting(true)
+              await uz.daemon.restart().finally(() => setRestarting(false))
+              loadStatus()
+            }}
+          >
+            <RotateCw size={13} className={restarting ? 'spin' : ''} /> {t('set.service.restart')}
+          </button>
+          <button className="btn ghost small" onClick={() => void uz.app.paths().then((p) => uz.app.openPath(p.log))}>
+            <ScrollText size={13} /> {t('set.service.log')}
+          </button>
+          <button className="btn ghost small" onClick={() => void uz.app.paths().then((p) => uz.app.openPath(p.home))}>
+            <FolderOpen size={13} /> {t('set.service.data')}
+          </button>
+          <span className="grow" />
+          <button className="btn danger small" onClick={() => void uz.app.quitStop()}>
+            <Power size={13} /> {t('set.service.stopAll')}
+          </button>
+        </div>
+        <p className="muted small">{t('set.service.restartHint')}</p>
+        {daemon && daemon.version !== appVersion && appVersion && <p className="muted small">{t('set.service.old', { v: daemon.version, app: appVersion })}</p>}
+      </section>
+
+      <UzmoonApps />
+    </>
+  )
+}
+
+export function SettingsView() {
+  useLang()
+  const [group, setGroup] = useState<Group>(lastGroup)
+  const pick = (g: Group) => {
+    lastGroup = g
+    setGroup(g)
+  }
   return (
     <div className="page settings">
       <div className="page-head">
@@ -186,139 +372,27 @@ export function SettingsView() {
           </h2>
         </div>
       </div>
-      <div className="set-grid">
-        <AppearanceSection />
-        <section className="set-card">
-          <h3>{t('set.general')}</h3>
-          <Row label={t('set.lang')}>
-            <div className="segmented small">
-              {(['auto', 'tr', 'en'] as const).map((l) => (
-                <button key={l} className={s.lang === l ? 'on' : ''} onClick={() => void updateSettings({ lang: l })}>
-                  {l === 'auto' ? t('set.lang.auto') : l === 'tr' ? 'Türkçe' : 'English'}
-                </button>
-              ))}
-            </div>
-          </Row>
-          <Toggle k="notifyAgentDone" label={t('set.notify')} />
-          <Toggle k="notifyAgentWaiting" label={t('set.notifyWaiting')} />
-          <Toggle k="notifySound" label={t('set.notifySound')} />
-          <Toggle k="autoResumeAgents" label={t('set.autoResume')} />
-          <Toggle k="confirmClose" label={t('set.confirmClose')} />
-        </section>
-
-        <section className="set-card">
-          <h3>{t('set.accountsCard')}</h3>
-          <Toggle k="autoSwitch" label={t('set.autoSwitch')} />
-          <p className="muted small">{t('set.autoSwitchHint')}</p>
-          {s.autoSwitch && (
-            <>
-              <Row label={t('set.autoSwitchAt')} hint={t('set.autoSwitchAtHint')}>
-                <input type="range" min={50} max={100} step={1} value={s.autoSwitchAt} onChange={(e) => void updateSettings({ autoSwitchAt: +e.target.value })} />
-                <span className="set-val">{t('pct', { n: s.autoSwitchAt })}</span>
-              </Row>
-              <Toggle k="autoSwitchContinue" label={t('set.autoSwitchContinue')} />
-            </>
-          )}
-        </section>
-
-        <TelegramCard />
-
-        <UpdatesCard />
-
-        <section className="set-card">
-          <h3>{t('set.terminal')}</h3>
-          <Row label={t('set.scrollback')}>
-            <input type="number" className="input small" min={1000} max={200000} step={1000} value={s.scrollback} onChange={(e) => void updateSettings({ scrollback: Math.max(1000, +e.target.value || 10000) })} />
-          </Row>
-          <Row label={t('set.shell')}>
-            <input className="input mono" value={shell} placeholder={t('set.shellPh')} onChange={(e) => setShell(e.target.value)} onBlur={() => void updateSettings({ shell: shell.trim() })} />
-          </Row>
-          <Toggle k="optionIsMeta" label={t('set.optionMeta')} />
-          <Toggle k="copyOnSelect" label={t('set.copyOnSelect')} />
-        </section>
-
-        <section className="set-card wide">
-          <h3>{t('set.projects')}</h3>
-          <p className="muted small">{t('set.projectsHint')}</p>
-          <div className="folder-list">
-            {(s.devFolders.length ? s.devFolders : ['~/Desktop/devs', '~/Projects', '~/Developer', '~/code']).map((f) => (
-              <div key={f} className={`folder-item${s.devFolders.length ? '' : ' default'}`}>
-                <FolderOpen size={13} /> <span>{tildify(f, home)}</span>
-                {s.devFolders.length > 0 && (
-                  <button className="icon-btn" onClick={() => void updateSettings({ devFolders: s.devFolders.filter((x) => x !== f) })}>
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-            ))}
+      <div className="set-layout">
+        <nav className="set-nav">
+          {GROUPS.map((g) => (
+            <button key={g.id} className={group === g.id ? 'on' : ''} onClick={() => pick(g.id)}>
+              {g.icon}
+              <span>{t(`set.group.${g.id}` as 'set.group.general')}</span>
+            </button>
+          ))}
+        </nav>
+        <div className={`set-body${group === 'appearance' ? ' wide' : ''}`} key={group}>
+          <div className="set-body-head">
+            <h3>{t(`set.group.${group}` as 'set.group.general')}</h3>
+            <p className="muted small">{t(`set.group.${group}.desc` as 'set.group.general.desc')}</p>
           </div>
-          <button
-            className="btn ghost small"
-            onClick={async () => {
-              const p = await uz.app.pickFolder(home)
-              if (p && !s.devFolders.includes(p)) void updateSettings({ devFolders: [...s.devFolders, p] })
-            }}
-          >
-            <FolderPlus size={13} /> {t('set.addFolder')}
-          </button>
-        </section>
-
-        <section className="set-card wide">
-          <h3>{t('set.service')}</h3>
-          <p className="muted small">{t('set.serviceHint')}</p>
-          {daemon && (
-            <div className="service-stats">
-              <div>
-                <span>{t('set.service.pid')}</span>
-                <b>{daemon.pid}</b>
-              </div>
-              <div>
-                <span>{t('set.service.sessions')}</span>
-                <b>{daemon.sessions}</b>
-              </div>
-              <div>
-                <span>{t('set.service.memory')}</span>
-                <b>{bytesKiB(daemon.rss)}</b>
-              </div>
-              <div>
-                <span>{t('set.service.since')}</span>
-                <b>{clock(daemon.startedAt)}</b>
-              </div>
-              <div>
-                <span>v</span>
-                <b>{daemon.version}</b>
-              </div>
-            </div>
-          )}
-          <div className="service-actions">
-            <button
-              className="btn ghost small"
-              disabled={restarting}
-              title={t('set.service.restartHint')}
-              onClick={async () => {
-                setRestarting(true)
-                await uz.daemon.restart().finally(() => setRestarting(false))
-                loadStatus()
-              }}
-            >
-              <RotateCw size={13} className={restarting ? 'spin' : ''} /> {t('set.service.restart')}
-            </button>
-            <button className="btn ghost small" onClick={() => void uz.app.paths().then((p) => uz.app.openPath(p.log))}>
-              <ScrollText size={13} /> {t('set.service.log')}
-            </button>
-            <button className="btn ghost small" onClick={() => void uz.app.paths().then((p) => uz.app.openPath(p.home))}>
-              <FolderOpen size={13} /> {t('set.service.data')}
-            </button>
-            <span className="grow" />
-            <button className="btn danger small" onClick={() => void uz.app.quitStop()}>
-              <Power size={13} /> {t('set.service.stopAll')}
-            </button>
-          </div>
-          <p className="muted small">{t('set.service.restartHint')}</p>
-          {daemon && daemon.version !== appVersion && appVersion && <p className="muted small">{t('set.service.old', { v: daemon.version, app: appVersion })}</p>}
-        </section>
-
-        <UzmoonApps />
+          {group === 'general' && <GeneralGroup />}
+          {group === 'appearance' && <AppearanceSection />}
+          {group === 'terminal' && <TerminalGroup />}
+          {group === 'agents' && <AgentsGroup />}
+          {group === 'notify' && <NotifyGroup />}
+          {group === 'system' && <SystemGroup />}
+        </div>
       </div>
     </div>
   )

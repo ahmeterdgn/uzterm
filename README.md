@@ -38,7 +38,8 @@ And when you step away, they can still reach you: UzTerm tells your phone when a
 - **Sessions that outlive the window.** Close the window, quit, crash, update or reboot: tabs, splits, scrollback and working folders come back. Agents that were running are resumed with their conversation id (`claude --resume …`, `codex resume …`).
 - **Every account, side by side.** Each Claude Code account is its own config folder, so you can run Personal, Work and Client next to each other in the same window. Codex (ChatGPT) accounts, plain shells and custom commands too. *Add account* creates the folder, opens a tab to log in and, if you like, adds a shell command such as `claude-work` to `~/.zshrc`.
 - **Move a conversation to another account, any time.** One click on a pane's account (or `⇧⌘S`) and the conversation stops there and picks up on the account you choose, with all its history, in the same pane. No need to wait for a limit. Turn on **auto switch** and a Claude Code conversation that stops on an account past the usage you set moves to the account with the most room by itself; if the limit cut it off mid-task, it is told to carry on.
-- **Answer your agents from your phone.** Connect a Telegram bot (made with @BotFather in a minute) and pair it with a code from Settings. When an agent finishes or stops to ask something while you are away, the message shows its screen with **1 / 2 / 3 / Esc** buttons; reply to the message and your text is typed into that pane. `/list`, `/screen 2`, `/send 2 run the tests too`, `/stop 2` and `/limit` work from the chat. Only the paired chat is listened to.
+- **Agents can use the terminal.** Claude Code and Codex running in a pane get UzTerm's own tools: list the panes, read another pane's screen, type into it, open a pane beside them for a dev server or a second agent, wait until it is ready and close what they opened. Ask *"start the dev server beside you and fix the errors it prints"* or *"ask Codex in pane 3 to review this diff and wait for its answer"*. UzTerm adds itself to every account as an MCP server; turn it off in **Settings → Agents**.
+- **Answer your agents from your phone.** Connect a Telegram bot (made with @BotFather in a minute) and pair it with a code from **Settings → Notifications**. When an agent finishes or stops to ask something while you are away, the message shows its screen with **1 / 2 / 3 / Esc** buttons; reply to the message and your text is typed into that pane. `/list`, `/screen 2`, `/send 2 run the tests too`, `/stop 2` and `/limit` work from the chat. Only the paired chat is listened to.
 - **What each conversation costs.** Every agent pane shows what its conversation has spent so far, at API prices, with input, output and cache tokens, subagents, the model and how full the context is on hover. Read from Claude Code's and Codex's own transcripts.
 - **Fork a conversation.** `⇧⌘K` opens a copy of a Claude Code conversation beside it, on the same or another account, to try another approach while the original goes on.
 - **Limits at a glance.** The 5-hour and weekly limits of every account, live: in the sidebar, in the status bar and on the Usage page, with reset times and the tokens used on this Mac. Pick the account with headroom before you start.
@@ -53,6 +54,7 @@ And when you step away, they can still reach you: UzTerm tells your phone when a
 - **Themes with a sky behind them.** 20 themes: 8 Uzmoon space themes, each with its own scene (moon, aurora, nebula, orbit, comet…), quiet originals and well-known classics (Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox…). Follow the system's light and dark mode, or set your own background picture with strength, blur and opacity.
 - **Type the way you like.** Font picker with the fonts you have installed, weight, line height, letter spacing, cursor style, padding, dimmed inactive panes. WebGL rendering.
 - **macOS, Linux and Windows.** Linux (AppImage, deb) and Windows builds are a preview: shortcuts move to Ctrl+Shift there and updates are announced rather than installed.
+- **Settings in six plain groups:** General, Appearance, Terminal, Agents, Notifications, System.
 - **English and Turkish**, following your system's language or set by hand.
 
 <table>
@@ -81,7 +83,7 @@ And when you step away, they can still reach you: UzTerm tells your phone when a
    xattr -dr com.apple.quarantine /Applications/UzTerm.app
    ```
 
-From then on UzTerm updates itself: when a new version is out it downloads in the background, and a **Restart to update** button appears at the bottom of the sidebar. You can turn automatic downloads off in **Settings → Updates**.
+From then on UzTerm updates itself: when a new version is out it downloads in the background, and a **Restart to update** button appears at the bottom of the sidebar. You can turn automatic downloads off in **Settings → System**.
 
 ### Linux and Windows (preview)
 
@@ -118,12 +120,15 @@ On Linux and Windows: ⌘ → Ctrl+Shift, ⇧⌘ → Ctrl+Alt+Shift; tab numbers
 - Closing or crashing the window doesn't touch the daemon. The next window attaches to it and gets each screen back exactly as it was.
 - The daemon writes each session's scrollback to disk. After a reboot, sessions come back with their output, and the agents that were running are started again with `--resume` and the conversation id they had.
 - Agents are recognized by process, and their conversation id and working/waiting state come from Claude Code's own session registry, so nothing is injected into your shell.
-- Quitting UzTerm with `⌘Q` leaves your sessions running in the background. To stop them all, use **Settings → Background service → Stop all sessions and quit**.
+- Quitting UzTerm with `⌘Q` leaves your sessions running in the background. To stop them all, use **Settings → System → Stop all sessions and quit**.
+- The agent tools are a small MCP server that UzTerm's own binary runs. UzTerm registers it with every Claude Code account (`claude mcp add -s user uzterm`) and every Codex home (`[mcp_servers.uzterm]` in `config.toml`). It finds the pane it runs in from its parent processes and passes each call to the app over a socket only you can open. Started outside UzTerm, it offers no tools.
 - Everything UzTerm keeps is in `~/.uzterm`.
 
 ## Privacy
 
 No account, no telemetry, no analytics. UzTerm makes two kinds of requests on its own, and a third if you turn on Telegram. One is the update check: it asks GitHub for the latest UzTerm release every few hours, without sending anything about you or your Mac. The other is the limits check for Claude accounts. It goes straight from your Mac to Anthropic with that account's own login, which is read from the macOS keychain and never stored or sent anywhere else. Codex limits are read from local session files. Your conversations stay where Claude Code and Codex keep them, and the vault only reads them. Moving or forking a conversation to another account copies its file between the two accounts' folders on your Mac.
+
+The **agent tools** never leave your computer: the agents talk to UzTerm over a local socket only your user can open.
 
 **Telegram** is off until you turn it on. Then UzTerm talks only to Telegram's API with your bot's token, and only to the chat you paired. Its messages carry the pane's name, project, account and (unless you turn it off) the last lines of its screen, so they pass through Telegram's servers. The token stays in UzTerm's settings on your computer.
 
@@ -178,7 +183,8 @@ Bilgisayardan kalktığında da sana ulaşırlar: bir ajan işini bitirince ya d
 - **Pencereden uzun yaşayan oturumlar.** Pencereyi kapat, uygulamadan çık, çöksün, güncelle ya da yeniden başlat: sekmeler, bölünmüş paneller, çıktılar ve çalışma klasörleri geri gelir. Çalışan ajanlar sohbet kimlikleriyle devam ettirilir (`claude --resume …`, `codex resume …`).
 - **Tüm hesapların yan yana.** Her Claude Code hesabı kendi ayar klasörüdür; Kişisel, İş ve Müşteri hesaplarını aynı pencerede yan yana çalıştırırsın. Codex (ChatGPT) hesapları, düz kabuklar ve özel komutlar da olur. *Hesap ekle* klasörü oluşturur, giriş yapman için bir sekme açar, istersen `~/.zshrc`'ye `claude-is` gibi bir komut ekler.
 - **Konuşmayı her an başka bir hesaba taşı.** Paneldeki hesap adına tek tık (ya da `⇧⌘S`): konuşma orada durur ve seçtiğin hesapta tüm geçmişiyle, aynı panelde devam eder. Limitin dolmasını beklemen gerekmez. **Otomatik geçişi** açarsan, belirlediğin dolulukları geçmiş bir hesapta duran Claude Code konuşması en çok yeri kalan hesaba kendiliğinden geçer; limit işi yarıda kestiyse devam etmesi söylenir.
-- **Ajanlarına telefondan cevap ver.** Bir Telegram botu bağla (@BotFather ile bir dakikada yapılır) ve Ayarlar'daki kodla eşleştir. Sen yokken bir ajan işini bitirince ya da bir şey sormak için durunca, ekranıyla birlikte **1 / 2 / 3 / Esc** butonlu bir mesaj gelir; mesaja yanıt yazarsan yazdığın o panele girilir. Sohbetten `/liste`, `/ekran 2`, `/yaz 2 testleri de çalıştır`, `/dur 2` ve `/limit` çalışır. Yalnızca eşleşen sohbet dinlenir.
+- **Ajanlar terminali kullanabilir.** Bir panelde çalışan Claude Code ve Codex, UzTerm'in kendi araçlarını alır: panelleri listeler, başka bir panelin ekranını okur, ona yazar, geliştirme sunucusu ya da ikinci bir ajan için yanına panel açar, hazır olmasını bekler ve açtığını kapatır. *"Geliştirme sunucusunu yanında başlat, çıkan hataları düzelt"* ya da *"3. paneldeki Codex'e bu değişikliği incelet, cevabını bekle"* demen yeter. UzTerm kendini her hesaba MCP sunucusu olarak ekler; **Ayarlar → Ajanlar**'dan kapatabilirsin.
+- **Ajanlarına telefondan cevap ver.** Bir Telegram botu bağla (@BotFather ile bir dakikada yapılır) ve **Ayarlar → Bildirimler**'deki kodla eşleştir. Sen yokken bir ajan işini bitirince ya da bir şey sormak için durunca, ekranıyla birlikte **1 / 2 / 3 / Esc** butonlu bir mesaj gelir; mesaja yanıt yazarsan yazdığın o panele girilir. Sohbetten `/liste`, `/ekran 2`, `/yaz 2 testleri de çalıştır`, `/dur 2` ve `/limit` çalışır. Yalnızca eşleşen sohbet dinlenir.
 - **Her konuşmanın maliyeti.** Her ajan paneli konuşmasının şimdiye kadar API fiyatlarıyla ne tuttuğunu gösterir; üzerine gelince girdi, çıktı ve önbellek token'ları, alt ajanlar, model ve bağlamın ne kadar dolu olduğu. Claude Code ve Codex'in kendi kayıtlarından okunur.
 - **Konuşmayı çatalla.** `⇧⌘K` bir Claude Code konuşmasının kopyasını aynı ya da başka bir hesapta yanında açar; asıl konuşma sürerken başka bir yol dene.
 - **Limitler tek bakışta.** Her hesabın 5 saatlik ve haftalık limiti, canlı: kenar çubuğunda, durum çubuğunda ve Kullanım sayfasında; sıfırlanma zamanları ve bu Mac'te harcanan token'larla. Başlamadan önce limiti boş olan hesabı seç.
@@ -193,6 +199,7 @@ Bilgisayardan kalktığında da sana ulaşırlar: bir ajan işini bitirince ya d
 - **Arkasında gökyüzü olan temalar.** 20 tema: her biri kendi sahnesiyle 8 Uzmoon uzay teması (ay, kutup ışıkları, bulutsu, yörünge, kuyruklu yıldız…), sakin özgün temalar ve bilinen klasikler (Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox…). Sistemin açık/koyu moduna uyar; istersen kendi arka plan resmini koy, gücünü, bulanıklığını ve saydamlığını ayarla.
 - **İstediğin gibi yaz.** Kurulu yazı tiplerinden seçim, kalınlık, satır yüksekliği, harf aralığı, imleç biçimi, kenar boşluğu, etkin olmayan panelleri soluklaştırma. WebGL ile çizim.
 - **macOS, Linux ve Windows.** Linux (AppImage, deb) ve Windows sürümleri önizleme: kısayollar orada Ctrl+Shift'e geçer, güncellemeler kurulmaz, haber verilir.
+- **Altı sade grupta ayarlar:** Genel, Görünüm, Terminal, Ajanlar, Bildirimler, Sistem.
 - **Türkçe ve İngilizce**; sisteminin diline uyar ya da elle seçersin.
 
 <table>
@@ -221,7 +228,7 @@ Bilgisayardan kalktığında da sana ulaşırlar: bir ajan işini bitirince ya d
    xattr -dr com.apple.quarantine /Applications/UzTerm.app
    ```
 
-Bundan sonra UzTerm kendini günceller: yeni sürüm çıkınca arka planda iner ve kenar çubuğunun altında **Yeniden başlat ve güncelle** düğmesi belirir. Otomatik indirmeyi **Ayarlar → Güncellemeler**'den kapatabilirsin.
+Bundan sonra UzTerm kendini günceller: yeni sürüm çıkınca arka planda iner ve kenar çubuğunun altında **Yeniden başlat ve güncelle** düğmesi belirir. Otomatik indirmeyi **Ayarlar → Sistem**'den kapatabilirsin.
 
 UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bulur. Ajan çalıştırmak için [Claude Code](https://docs.anthropic.com/en/docs/claude-code) ve/veya [Codex CLI](https://github.com/openai/codex) kurulu olmalı. Onlar olmadan da UzTerm, oturumlarını kaybetmeyen normal bir terminaldir.
 
@@ -258,12 +265,15 @@ Linux ve Windows'ta: ⌘ → Ctrl+Shift, ⇧⌘ → Ctrl+Alt+Shift; sekme numara
 - Pencereyi kapatmak ya da çökmesi daemon'a dokunmaz. Sonraki pencere ona bağlanır ve her ekranı tam bıraktığın gibi geri alır.
 - Daemon her oturumun çıktısını diske yazar. Bilgisayar yeniden başladıktan sonra oturumlar çıktılarıyla geri gelir; çalışan ajanlar sahip oldukları sohbet kimliğiyle `--resume` ile yeniden başlatılır.
 - Ajanlar süreç adından tanınır; sohbet kimliği ve çalışıyor/bekliyor durumu Claude Code'un kendi oturum kaydından okunur. Kabuğuna hiçbir şey eklenmez.
-- `⌘Q` ile çıkınca oturumların arka planda çalışmaya devam eder. Hepsini durdurmak için **Ayarlar → Arka plan servisi → Tüm oturumları durdur ve çık**.
+- `⌘Q` ile çıkınca oturumların arka planda çalışmaya devam eder. Hepsini durdurmak için **Ayarlar → Sistem → Tüm oturumları durdur ve çık**.
+- Ajan araçları, UzTerm'in kendi programının çalıştırdığı küçük bir MCP sunucusudur. UzTerm onu her Claude Code hesabına (`claude mcp add -s user uzterm`) ve her Codex klasörüne (`config.toml` içinde `[mcp_servers.uzterm]`) kaydeder. Hangi panelde çalıştığını üst süreçlerinden bulur ve her isteği uygulamaya yalnızca senin açabildiğin bir soket üzerinden iletir. UzTerm dışında başlatılırsa hiç araç sunmaz.
 - UzTerm'in sakladığı her şey `~/.uzterm` klasöründedir.
 
 ## Gizlilik
 
 Hesap yok, telemetri yok, analitik yok. UzTerm kendi başına iki tür istek yapar, Telegram'ı açarsan bir üçüncüsü. Biri güncelleme denetimidir: birkaç saatte bir GitHub'a en son UzTerm sürümünü sorar, senin ya da Mac'in hakkında hiçbir şey göndermez. Diğeri Claude hesaplarının limit sorgusudur: doğrudan Mac'inden Anthropic'e, o hesabın kendi girişiyle gider. Giriş bilgisi macOS anahtar zincirinden okunur, hiçbir yerde saklanmaz ve başka hiçbir yere gönderilmez. Codex limitleri yerel oturum dosyalarından okunur. Sohbetlerin Claude Code ve Codex'in tuttuğu yerde kalır, kasa onları yalnızca okur. Bir konuşmayı başka bir hesaba taşımak ya da orada çatallamak, dosyasını Mac'indeki iki hesap klasörü arasında kopyalar.
+
+**Ajan araçları** bilgisayarından hiç çıkmaz: ajanlar UzTerm'le yalnızca senin kullanıcının açabildiği yerel bir soket üzerinden konuşur.
 
 **Telegram** sen açana kadar kapalıdır. Açınca UzTerm yalnızca botunun token'ıyla Telegram'ın API'sine ve yalnızca eşleştirdiğin sohbete konuşur. Mesajlarda panelin adı, projesi, hesabı ve (kapatmadıysan) ekranının son satırları olur; yani Telegram'ın sunucularından geçerler. Token bilgisayarındaki UzTerm ayarlarında kalır.
 

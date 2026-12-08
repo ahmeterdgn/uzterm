@@ -2,6 +2,7 @@ import { Component, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/app.css'
 import { App } from './App'
+import './lib/agentTools'
 
 /** A render error must never leave a blank window: show it and offer a reload. Sessions live on in the background service. */
 class Guard extends Component<{ children: ReactNode }, { error: Error | null }> {

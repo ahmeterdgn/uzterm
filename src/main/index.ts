@@ -5,6 +5,8 @@ import { extname, isAbsolute, join, resolve as resolvePath } from 'node:path'
 import { handoff, type HandoffKind } from './handoff'
 import { spendOf } from './spend'
 import { Telegram } from './telegram'
+import { registerAgentTools, startToolServer, type McpLaunch } from './agentTools'
+import type { ToolAsk, ToolReply } from '../shared/agentTools'
 import { paths, expandTilde } from '../shared/paths'
 import type { AttachReply, ListReply } from '../shared/protocol'
 import { DEFAULT_SETTINGS, LIGHT_THEME_IDS, type AccountUsage, type CreateSessionOptions, type Profile, type RecentProject, type SessionMeta, type Settings, type TelegramOut, type TelegramRequest, type Workspace } from '../shared/types'
@@ -98,6 +100,43 @@ async function askWindow(req: TelegramRequest): Promise<TelegramOut> {
     })
     send('telegram:ask', id, req)
   })
+}
+
+// ---------------------------------------------------------------------------
+// Agent tools: Claude Code and Codex in a pane can see and use the other panes.
+
+let toolSeq = 0
+const toolAsks = new Map<number, (r: ToolReply) => void>()
+
+async function askTools(req: ToolAsk, timeoutMs: number): Promise<ToolReply> {
+  if (!win) createWindow()
+  for (let i = 0; i < 50 && !rendererReady; i++) await new Promise((r) => setTimeout(r, 200))
+  if (!rendererReady) return { text: 'The UzTerm window could not open.', error: true }
+  const id = ++toolSeq
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      toolAsks.delete(id)
+      resolve({ text: 'UzTerm did not answer in time.', error: true })
+    }, timeoutMs)
+    toolAsks.set(id, (r) => {
+      clearTimeout(timer)
+      resolve(r)
+    })
+    send('tools:ask', id, req)
+  })
+}
+
+/** How Claude Code and Codex start UzTerm's MCP server: this app's binary, as Node. */
+function mcpLaunch(): McpLaunch {
+  const env: Record<string, string> = { ELECTRON_RUN_AS_NODE: '1' }
+  if (process.env.UZTERM_HOME) env.UZTERM_HOME = process.env.UZTERM_HOME
+  return { command: process.execPath, args: [join(__dirname, 'mcp.js')], env }
+}
+
+/** Keeps every account's registration in step with the setting (installed app only, or when asked). */
+function syncAgentTools(): void {
+  if (!app.isPackaged && !process.env.UZTERM_REGISTER_TOOLS) return
+  void registerAgentTools(profiles.get(), settings.get().agentTools ? mcpLaunch() : null, (...a) => console.warn(...a))
 }
 
 const telegram = new Telegram({
@@ -348,6 +387,10 @@ function registerIpc(): void {
     asks.delete(id)
   })
   handle('telegram:send', (out: TelegramOut) => telegram.send(out))
+  handle('tools:reply', (id: number, r: ToolReply) => {
+    toolAsks.get(id)?.(r)
+    toolAsks.delete(id)
+  })
   handle('agent:spend', async (list: { kind: HandoffKind; sessionId: string; home?: string }[]) => {
     const out: Record<string, unknown> = {}
     for (const a of (list || []).slice(0, 40)) {
@@ -381,6 +424,7 @@ function registerIpc(): void {
     if (patch.theme || patch.themeMode) applyNativeTheme()
     if (patch.autoUpdate && updater.state.phase === 'available') void updater.download()
     if (Object.keys(patch).some((k) => k.startsWith('telegram'))) telegram.apply()
+    if ('agentTools' in patch) syncAgentTools()
     return { settings: settings.get(), lang: lang() }
   })
 
@@ -388,6 +432,7 @@ function registerIpc(): void {
     profiles.set(list)
     daemon.pushConfig()
     vault.refresh()
+    syncAgentTools()
     return list
   })
   handle('profiles:detect', async () => {
@@ -395,6 +440,7 @@ function registerIpc(): void {
     profiles.set(list)
     daemon.pushConfig()
     vault.refresh()
+    syncAgentTools()
     return list
   })
   handle('profiles:create', (input: NewAccountInput) => {
@@ -402,6 +448,7 @@ function registerIpc(): void {
     const list = [...profiles.get().filter((p) => p.kind !== 'shell'), r.profile, ...profiles.get().filter((p) => p.kind === 'shell')]
     profiles.set(list)
     daemon.pushConfig()
+    syncAgentTools()
     return { ...r, profiles: list }
   })
 
@@ -621,6 +668,15 @@ app.whenReady().then(async () => {
   updater.on('quit', () => app.quit())
   updater.start()
   telegram.apply()
+  startToolServer(
+    {
+      sessions: async () => (await daemon.request<ListReply>({ t: 'list' })).live,
+      enabled: () => settings.get().agentTools,
+      ask: askTools
+    },
+    (...a) => console.warn(...a)
+  )
+  syncAgentTools()
   vault.refresh()
   setInterval(() => vault.refresh(), 45000)
   app.on('activate', () => {

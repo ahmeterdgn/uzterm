@@ -11,6 +11,11 @@ export const paths = {
   get home() {
     return uztermHome()
   },
+  /** Where the app listens for the agents' tool requests (see agentTools). */
+  get appSocket() {
+    if (process.platform === 'win32') return `\\\\.\\pipe\\uzterm-app-${createHash('sha1').update(uztermHome()).digest('hex').slice(0, 12)}`
+    return join(uztermHome(), 'app.sock')
+  },
   get socket() {
     // Windows has no Unix sockets in the file system: a named pipe per UzTerm home.
     if (process.platform === 'win32') return `\\\\.\\pipe\\uzterm-${createHash('sha1').update(uztermHome()).digest('hex').slice(0, 12)}`
