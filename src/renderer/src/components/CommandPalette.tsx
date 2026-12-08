@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ClockArrowLeft, Columns2, GitFork, Gauge, Globe, Maximize2, Plus, Power, Rows2, Search, Settings, SquareTerminal, Users, LayoutGrid } from 'lucide-react'
+import { Archive, ClockArrowLeft, Columns2, GitFork, Gauge, Globe, Maximize2, SquareArrowOutUpRight, Ungroup, Plus, Power, Rows2, Search, Settings, SquareTerminal, Users, LayoutGrid } from 'lucide-react'
 import { terms } from '../lib/terms'
 import { uz } from '../api'
-import { activePaneId, applyLayout, forkConversation, paneMeta, switchAccount, switchTargets, closeOverlay, toggleZoomPane, focusPane, openOverlay, openTab, paneCwd, paneProfile, paneTitle, setView, splitPane, updateSettings, useApp } from '../store/app'
+import { activePaneId, applyLayout, forkConversation, paneMeta, switchAccount, switchTargets, closeOverlay, toggleZoomPane, paneToTab, splitTabApart, focusPane, openOverlay, openTab, paneCwd, paneProfile, paneTitle, setView, splitPane, updateSettings, useApp } from '../store/app'
 import { resumeLaunch } from '../lib/launch'
 import { ago, baseName } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
@@ -54,6 +54,8 @@ export function CommandPalette() {
       { id: 'right', group: t('palette.cmd'), label: t('pane.splitRight'), icon: <Columns2 size={15} />, keys: '⌘D', run: () => splitPane('right') },
       { id: 'down', group: t('palette.cmd'), label: t('pane.splitDown'), icon: <Rows2 size={15} />, keys: '⇧⌘D', run: () => splitPane('down') },
       { id: 'zoom', group: t('palette.cmd'), label: t('pane.zoom'), icon: <Maximize2 size={15} />, keys: '⇧⌘↩', run: () => toggleZoomPane() },
+      { id: 'toTab', group: t('palette.cmd'), label: t('pane.toTab'), icon: <SquareArrowOutUpRight size={15} />, keys: '⇧⌘T', run: () => paneToTab() },
+      { id: 'apart', group: t('palette.cmd'), label: t('tab.apart'), icon: <Ungroup size={15} />, keys: '⌥⇧⌘T', run: () => splitTabApart() },
       {
         id: 'find',
         group: t('palette.cmd'),

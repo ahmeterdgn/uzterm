@@ -15,6 +15,8 @@ import {
   setView,
   splitPane,
   toggleZoomPane,
+  paneToTab,
+  splitTabApart,
   updateSettings,
   useApp,
   type LayoutPreset,
@@ -91,6 +93,10 @@ function runMenu(cmd: string): void {
       return
     case 'zoomPane':
       return toggleZoomPane()
+    case 'paneToTab':
+      return paneToTab()
+    case 'tabApart':
+      return splitTabApart()
     case 'checkUpdates':
       setView('settings')
       void uz.update.check()

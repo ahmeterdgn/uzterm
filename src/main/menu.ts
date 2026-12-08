@@ -24,6 +24,8 @@ const T = {
     renamePane: 'Rename Pane…',
     checkUpdates: 'Check for Updates…',
     zoomPane: 'Maximize Pane',
+    paneToTab: 'Move Pane to Its Own Tab',
+    tabApart: 'Give Each Pane Its Own Tab',
     relax: 'Lower Priority of This Pane',
     switchAccount: 'Continue on Another Account…',
     fork: 'Fork This Conversation…',
@@ -71,6 +73,8 @@ const T = {
     renamePane: 'Paneli Yeniden Adlandır…',
     checkUpdates: 'Güncellemeleri Denetle…',
     zoomPane: 'Paneli Büyüt',
+    paneToTab: 'Paneli Kendi Sekmesine Taşı',
+    tabApart: 'Her Paneli Ayrı Sekmeye Ayır',
     relax: 'Bu Panelin Önceliğini Düşür',
     switchAccount: 'Başka Bir Hesapla Devam Et…',
     fork: 'Bu Konuşmayı Çatalla…',
@@ -136,6 +140,8 @@ export function buildMenu(lang: L, win: () => BrowserWindow | null, onQuitStop: 
         item(t.splitRight, 'CmdOrCtrl+D', 'splitRight'),
         item(t.splitDown, 'CmdOrCtrl+Shift+D', 'splitDown'),
         item(t.zoomPane, 'CmdOrCtrl+Shift+Return', 'zoomPane'),
+        item(t.paneToTab, 'CmdOrCtrl+Shift+T', 'paneToTab'),
+        item(t.tabApart, 'CmdOrCtrl+Alt+Shift+T', 'tabApart'),
         {
           label: t.layout,
           submenu: [

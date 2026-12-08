@@ -37,7 +37,7 @@ In UzTerm the shells don't belong to the window. A small background service owns
 - **Agent-aware.** Each pane knows which account and agent runs in it and whether it is working or waiting for you. You get a notification when an agent finishes, and when it stops to ask for a permission or an answer (its dot turns red). The sidebar groups sessions by project.
 - **Folders in the sidebar.** Drag a session onto another to group them, drag folders into folders, reorder anything. Sessions that close stay in their folder: the folder's play button starts them again, resumes their conversations and opens the whole folder in one tab. `⇧⌘F` searches sessions by name, folder, account or conversation.
 - **Images for Claude.** Drop images or files on a terminal, paste files copied in Finder or a screenshot from the clipboard: they go in as a paste, so Claude Code and Codex attach them.
-- **Splits that stay out of your way.** Split right or down, or pick a 2, 3, 4 or 6 pane layout. Drag a pane by its header to move or swap it, or drop it on another tab. Double-click a pane header to give it the whole tab. Double-click any tab, pane or folder to rename it.
+- **Splits that stay out of your way.** Split right or down, or pick a 2, 3, 4 or 6 pane layout. Drag a pane by its header to move or swap it, or drop it on another tab. Double-click a pane header to give it the whole tab. Send a pane back to a tab of its own with its header button or by dropping it on the tab bar; click a tab's pane count to give every pane its own tab. Double-click any tab, pane or folder to rename it.
 - **Find in the terminal.** Live match count, match case, whole word and regex, with `⌘G` / `⇧⌘G` to step through.
 - **Updates itself.** New versions download in the background and install with one restart; your sessions keep running through it.
 - **Themes with a sky behind them.** 20 themes: 8 Uzmoon space themes, each with its own scene (moon, aurora, nebula, orbit, comet…), quiet originals and well-known classics (Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox…). Follow the system's light and dark mode, or set your own background picture with strength, blur and opacity.
@@ -89,7 +89,8 @@ UzTerm finds the Claude Code and Codex accounts already on your Mac on first lau
 | Maximize pane | `⇧⌘↩` | Find next / previous | `⌘G` `⇧⌘G` |
 | Close pane | `⌘W` | Font size | `⌘=` `⌘-` `⌘0` |
 | Switch account | `⇧⌘S` | Fork conversation | `⇧⌘K` |
-| Search sessions | `⇧⌘F` | | |
+| Search sessions | `⇧⌘F` | Pane to its own tab | `⇧⌘T` |
+| Each pane its own tab | `⌥⇧⌘T` | | |
 
 ## How it works
 
@@ -153,7 +154,7 @@ UzTerm'de kabuklar pencereye ait değil. Onları küçük bir arka plan servisi 
 - **Ajanları tanır.** Her panel içinde hangi hesabın ve ajanın çalıştığını, çalışıyor mu yoksa seni mi bekliyor bilir. Bir ajan işini bitirince ve izin ya da cevap istemek için durunca bildirim gelir (noktası kırmızı olur). Kenar çubuğu oturumları projeye göre gruplar.
 - **Kenar çubuğunda klasörler.** Gruplamak için bir oturumu diğerinin üstüne sürükle, klasörleri klasörlerin içine at, her şeyi sırala. Kapanan oturumlar klasöründe kalır: klasörün oynat butonu onları yeniden başlatır, konuşmalarını devam ettirir ve tüm klasörü tek sekmede açar. `⇧⌘F` oturumlarda ada, klasöre, hesaba ya da konuşmaya göre arar.
 - **Claude için görseller.** Görselleri ya da dosyaları terminale bırak, Finder'da kopyaladığın dosyaları ya da panodaki ekran görüntüsünü yapıştır: yapıştırma olarak gider, Claude Code ve Codex onları ek olarak alır.
-- **Ayak altında dolaşmayan bölmeler.** Sağa ya da aşağı böl, ya da 2, 3, 4, 6 panelli bir yerleşim seç. Paneli başlığından sürükleyip taşı, yer değiştir ya da başka bir sekmeye bırak. Panel başlığına çift tıkla, sekmenin tamamını kaplasın. Sekmeye, panele ya da klasöre çift tıkla, adını değiştir.
+- **Ayak altında dolaşmayan bölmeler.** Sağa ya da aşağı böl, ya da 2, 3, 4, 6 panelli bir yerleşim seç. Paneli başlığından sürükleyip taşı, yer değiştir ya da başka bir sekmeye bırak. Panel başlığına çift tıkla, sekmenin tamamını kaplasın. Bir paneli başlığındaki butonla ya da sekme çubuğuna bırakarak kendi sekmesine geri al; sekmedeki panel sayısına tıklarsan her panel ayrı sekmeye geçer. Sekmeye, panele ya da klasöre çift tıkla, adını değiştir.
 - **Terminalde arama.** Canlı eşleşme sayısı, büyük/küçük harf, tam kelime ve regex; `⌘G` / `⇧⌘G` ile sonrakine, öncekine geç.
 - **Kendini günceller.** Yeni sürümler arka planda iner, tek bir yeniden başlatmayla kurulur; oturumların bu sırada çalışmaya devam eder.
 - **Arkasında gökyüzü olan temalar.** 20 tema: her biri kendi sahnesiyle 8 Uzmoon uzay teması (ay, kutup ışıkları, bulutsu, yörünge, kuyruklu yıldız…), sakin özgün temalar ve bilinen klasikler (Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox…). Sistemin açık/koyu moduna uyar; istersen kendi arka plan resmini koy, gücünü, bulanıklığını ve saydamlığını ayarla.
@@ -205,7 +206,8 @@ UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bu
 | Paneli büyüt | `⇧⌘↩` | Sonrakini / öncekini bul | `⌘G` `⇧⌘G` |
 | Paneli kapat | `⌘W` | Yazı boyutu | `⌘=` `⌘-` `⌘0` |
 | Hesap değiştir | `⇧⌘S` | Konuşmayı çatalla | `⇧⌘K` |
-| Oturumlarda ara | `⇧⌘F` | | |
+| Oturumlarda ara | `⇧⌘F` | Paneli kendi sekmesine taşı | `⇧⌘T` |
+| Her paneli ayrı sekmeye ayır | `⌥⇧⌘T` | | |
 
 ## Nasıl çalışır?
 

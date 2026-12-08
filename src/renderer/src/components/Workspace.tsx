@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
-import { ArrowLeftRight, Columns2, GitFork, GripVertical, Maximize2, Minimize2, Rows2, Search, X } from 'lucide-react'
+import { ArrowLeftRight, Columns2, GitFork, GripVertical, Maximize2, Minimize2, Rows2, Search, SquareArrowOutUpRight, X } from 'lucide-react'
 import type { PaneNode, TabState } from '@shared/types'
-import { closePane, focusPane, openOverlay, paneMeta, paneProfile, paneTitle, splitPane, toggleZoomPane, useApp, renamePane, movePaneTo, zoomedPane, type DropZone } from '../store/app'
+import { closePane, focusPane, openOverlay, paneMeta, paneProfile, paneTitle, paneToTab, splitPane, tabOfPane, toggleZoomPane, useApp, renamePane, movePaneTo, zoomedPane, type DropZone } from '../store/app'
 import { terms } from '../lib/terms'
 import { paneIds, setSizes } from '../lib/layout'
 import { baseName } from '../lib/format'
@@ -109,6 +109,10 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
   const [editing, setEditing] = useState(false)
   const cwdName = baseName(meta?.agent?.cwd || meta?.cwd, home)
   const canSwitch = !!meta?.alive && !!meta.agent?.sessionId
+  const shared = useApp((s) => {
+    const tab = tabOfPane(paneId, s)
+    return !!tab && tab.root.type !== 'pane'
+  })
   return (
     <div
       className={`pane-header${active ? ' active' : ''}${attention ? ' attention' : ''}${zoomed ? ' zoomed' : ''}`}
@@ -186,6 +190,11 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
         {canSwitch && meta?.agent?.kind === 'claude' && (
           <button className="icon-btn" title={t('fork.title')} onMouseDown={(e) => e.stopPropagation()} onClick={() => openOverlay({ type: 'switchAccount', paneId, mode: 'fork' })}>
             <GitFork size={13} />
+          </button>
+        )}
+        {shared && (
+          <button className="icon-btn" title={`${t('pane.toTab')} ⇧⌘T`} onMouseDown={(e) => e.stopPropagation()} onClick={() => paneToTab(paneId)}>
+            <SquareArrowOutUpRight size={13} />
           </button>
         )}
         <button className="icon-btn" title={t('pane.splitRight')} onMouseDown={(e) => e.stopPropagation()} onClick={() => splitPane('right', undefined, paneId)}>

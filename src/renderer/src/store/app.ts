@@ -738,6 +738,44 @@ export function gatherPanes(ids: string[], label?: string): void {
   })
 }
 
+/** Takes a pane out of a tab it shares and gives it a tab of its own, right after it. */
+export function paneToTab(paneId: string | undefined = activePaneId()): void {
+  if (!paneId) return
+  const from = tabOfPane(paneId)
+  if (!from || paneIds(from.root).length < 2) return
+  const tab: TabState = { id: uid(), root: { type: 'pane', id: paneId }, activePane: paneId }
+  set((s) => {
+    const tabs: TabState[] = []
+    for (const t of s.tabs) {
+      if (t.id !== from.id) {
+        tabs.push(t)
+        continue
+      }
+      const root = remove(t.root, paneId)!
+      const ids = paneIds(root)
+      tabs.push({ ...t, root, zoomed: undefined, activePane: ids.includes(t.activePane) ? t.activePane : ids[0] }, tab)
+    }
+    return { tabs, activeTab: tab.id, view: 'terminal' }
+  })
+  focusTerminal(paneId)
+}
+
+/** Gives every pane of a tab a tab of its own, in the tab's place. */
+export function splitTabApart(tabId: string = get().activeTab): void {
+  const tab = get().tabs.find((t) => t.id === tabId)
+  if (!tab) return
+  const ids = paneIds(tab.root)
+  if (ids.length < 2) return
+  const own = ids.map((id): TabState => ({ id: uid(), root: { type: 'pane', id }, activePane: id }))
+  const keep = own[Math.max(0, ids.indexOf(tab.activePane))]
+  set((s) => ({
+    tabs: s.tabs.flatMap((t) => (t.id === tabId ? own : [t])),
+    activeTab: s.activeTab === tabId ? keep.id : s.activeTab,
+    view: 'terminal'
+  }))
+  if (get().activeTab === keep.id) focusTerminal(keep.activePane)
+}
+
 // ---------------------------------------------------------------------------
 // Sidebar folders (arranged by dragging)
 

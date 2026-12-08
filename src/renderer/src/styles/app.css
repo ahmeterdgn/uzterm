@@ -819,11 +819,39 @@ body.side-dragging .side-row:hover .side-row-x {
   white-space: nowrap;
 }
 .tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  font: inherit;
   font-size: 10px;
+  line-height: 14px;
   padding: 1px 5px;
+  border: 0;
   border-radius: 6px;
   background: var(--hover);
   color: var(--muted);
+  cursor: pointer;
+}
+.tab-count > * {
+  grid-area: 1 / 1;
+}
+.tab-count-icon {
+  visibility: hidden;
+}
+.tab-count:hover {
+  background: var(--accent);
+  color: #fff;
+}
+.tab-count:hover .tab-count-n {
+  visibility: hidden;
+}
+.tab-count:hover .tab-count-icon {
+  visibility: visible;
+}
+.tabs.drop-new .new-tab {
+  outline: 1.5px dashed var(--accent);
+  outline-offset: 1px;
+  color: var(--accent);
 }
 .tab-key {
   font-size: 10px;

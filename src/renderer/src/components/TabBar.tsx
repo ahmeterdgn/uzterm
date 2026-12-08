@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { LayoutGrid, PanelLeft, Plus, Search, X } from 'lucide-react'
+import { LayoutGrid, PanelLeft, Plus, Search, Ungroup, X } from 'lucide-react'
 import { uz } from '../api'
 import { terms } from '../lib/terms'
 import type { TabState } from '@shared/types'
 import { InlineEdit } from './InlineEdit'
 import { endPaneDrag, usePaneDrag } from '../lib/paneDrag'
-import { activePaneId, applyLayout, closeTab, movePaneTo, renamePane, renameTab, moveTab, openOverlay, openTab, paneMeta, paneProfile, paneTitle, selectTab, setView, updateSettings, useApp, type AppState, type LayoutPreset } from '../store/app'
+import { activePaneId, applyLayout, closeTab, movePaneTo, paneToTab, renamePane, renameTab, moveTab, openOverlay, openTab, paneMeta, paneProfile, paneTitle, selectTab, setView, splitTabApart, updateSettings, useApp, type AppState, type LayoutPreset } from '../store/app'
 import { paneIds } from '../lib/layout'
 import { t, useLang } from '../lib/i18n'
 import { paneStatus, StatusDot, type PaneStatus } from './bits'
@@ -92,7 +92,21 @@ function Tab({ tab, index, active }: { tab: TabState; index: number; active: boo
       ) : (
         <span className="tab-title">{title}</span>
       )}
-      {count > 1 && <span className="tab-count">{count}</span>}
+      {count > 1 && (
+        <button
+          className="tab-count"
+          title={t('tab.apart')}
+          onMouseDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation()
+            splitTabApart(tab.id)
+          }}
+        >
+          <span className="tab-count-n">{count}</span>
+          <Ungroup size={11} className="tab-count-icon" />
+        </button>
+      )}
       {index < 9 && <span className="tab-key">⌘{index + 1}</span>}
       <button
         className="tab-x icon-btn"
@@ -171,6 +185,7 @@ export function TabBar() {
   const sidebarHidden = useApp((s) => s.settings.sidebarHidden)
   const platform = useApp((s) => s.platform)
   const view = useApp((s) => s.view)
+  const [dropNew, setDropNew] = useState(false)
   return (
     <header
       className={`titlebar drag${sidebarHidden && platform === 'darwin' ? ' inset' : ''}`}
@@ -182,11 +197,30 @@ export function TabBar() {
       <button className="icon-btn no-drag sidebar-toggle" title="⌘B" onClick={() => void updateSettings({ sidebarHidden: !sidebarHidden })}>
         <PanelLeft size={15} />
       </button>
-      <div className="tabs">
+      <div
+        className={`tabs${dropNew ? ' drop-new' : ''}`}
+        onDragOver={(e) => {
+          // A pane dropped on the free part of the tab bar (or on +) gets a tab of its own.
+          if (!usePaneDrag.getState().src || (e.target as HTMLElement).closest('.tab')) return setDropNew(false)
+          e.preventDefault()
+          setDropNew(true)
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropNew(false)
+        }}
+        onDrop={(e) => {
+          setDropNew(false)
+          const src = usePaneDrag.getState().src
+          if (!src || (e.target as HTMLElement).closest('.tab')) return
+          e.preventDefault()
+          paneToTab(src)
+          endPaneDrag()
+        }}
+      >
         {tabs.map((tab, i) => (
           <Tab key={tab.id} tab={tab} index={i} active={tab.id === activeTab && view === 'terminal'} />
         ))}
-        <button className="icon-btn new-tab" title={`${t('tab.new')} ⌘T`} onClick={() => openTab()}>
+        <button className="icon-btn new-tab" title={dropNew ? t('tab.dropNew') : `${t('tab.new')} ⌘T`} onClick={() => openTab()}>
           <Plus size={15} />
         </button>
       </div>
