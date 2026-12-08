@@ -1,0 +1,91 @@
+import { useState } from 'react'
+import { Cpu, Feather, FolderOpen, Hash } from 'lucide-react'
+import { uz } from '../api'
+import { activePaneId, paneMeta, paneProfile, setView, useApp } from '../store/app'
+import { bytesKiB, tildify } from '../lib/format'
+import { t, useLang } from '../lib/i18n'
+import { AccountChip, paneStatus, StatusDot, statusText, windowLabel } from './bits'
+
+export function StatusBar() {
+  useLang()
+  const paneId = useApp((s) => activePaneId(s))
+  const meta = useApp((s) => (paneId ? paneMeta(paneId, s) : undefined))
+  const attention = useApp((s) => (paneId ? !!s.attention[paneId] : false))
+  const profile = useApp((s) => (paneId ? paneProfile(paneId, s) : undefined))
+  const usage = useApp((s) => s.usage.find((u) => u.profileId === profile?.id))
+  const home = useApp((s) => s.home)
+  const [flash, setFlash] = useState<string | null>(null)
+  if (!paneId) return <footer className="statusbar" />
+
+  const status = paneStatus(meta, attention)
+  const cwd = meta?.agent?.cwd || meta?.cwd || ''
+  const heavy = (meta?.cpu || 0) > 120
+  const sid = meta?.agent?.sessionId
+
+  const note = (s: string) => {
+    setFlash(s)
+    setTimeout(() => setFlash(null), 1400)
+  }
+
+  return (
+    <footer className="statusbar">
+      <div className="sb-left">
+        {profile && profile.kind !== 'shell' && <AccountChip profile={profile} small />}
+        <span className="sb-status">
+          <StatusDot status={status} size={7} />
+          {meta?.agent ? `${meta.agent.kind === 'claude' ? 'Claude' : 'Codex'} · ${statusText(status, meta)}` : statusText(status, meta)}
+        </span>
+        {meta?.restored && <span className="sb-tag">{t('pane.restored')}</span>}
+      </div>
+      <div className="sb-mid">
+        {cwd && (
+          <button className="sb-link" title={t('status.reveal')} onClick={() => void uz.app.openPath(cwd)}>
+            <FolderOpen size={12} />
+            {tildify(cwd, home)}
+          </button>
+        )}
+      </div>
+      <div className="sb-right">
+        {flash && <span className="sb-flash">{flash}</span>}
+        {meta && meta.rss > 0 && (
+          <span className={`sb-res${heavy ? ' heavy' : ''}`} title={heavy ? t('status.heavy') : undefined}>
+            <Cpu size={12} />
+            {Math.round(meta.cpu)}% · {bytesKiB(meta.rss)}
+          </span>
+        )}
+        {heavy && meta && (
+          <button
+            className="sb-link warn"
+            onClick={() => {
+              void uz.pty.signal(meta.id, 'renice').then(() => note(t('status.relaxed')))
+            }}
+          >
+            <Feather size={12} />
+            {t('status.relax')}
+          </button>
+        )}
+        {usage?.state === 'ok' && usage.windows.length > 0 && (
+          <button className="sb-link" onClick={() => setView('usage')}>
+            {usage.windows
+              .filter((w) => w.key === 'session' || w.key === 'weekly')
+              .map((w) => `${windowLabel(w)} ${Math.round(w.percent)}%`)
+              .join(' · ')}
+          </button>
+        )}
+        {sid && (
+          <button
+            className="sb-link mono"
+            title={t('status.copyId')}
+            onClick={() => {
+              void uz.app.copy(sid)
+              note(t('status.copied'))
+            }}
+          >
+            <Hash size={12} />
+            {sid.slice(0, 8)}
+          </button>
+        )}
+      </div>
+    </footer>
+  )
+}

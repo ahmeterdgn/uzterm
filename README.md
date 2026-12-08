@@ -1,0 +1,237 @@
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="UzTerm">
+</p>
+
+<h1 align="center">UzTerm</h1>
+
+<p align="center">
+  <b>The terminal that never loses your sessions.</b><br>
+  Run many Claude Code and Codex agents side by side, on all your accounts,<br>
+  with every 5-hour and weekly limit in view. Close it, crash it, reboot: it all comes back.
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/ahmeterdgn/uzterm?label=release&color=7CB4FF" alt="Release"></a>
+  <img src="https://img.shields.io/badge/macOS-13%2B-black?logo=apple" alt="macOS 13+">
+  <img src="https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-both-A99BFF" alt="Apple Silicon + Intel">
+  <img src="https://img.shields.io/badge/license-MIT-3DDC97" alt="MIT">
+  <img src="https://img.shields.io/badge/language-EN%20%7C%20TR-FFBE7D" alt="EN | TR">
+</p>
+
+<p align="center">
+  <a href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-arm64.dmg"><img src="https://img.shields.io/badge/Download-Apple%20Silicon-7CB4FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Apple Silicon"></a>
+  &nbsp;
+  <a href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-x64.dmg"><img src="https://img.shields.io/badge/Download-Intel-8FD0FF?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Intel"></a>
+</p>
+
+<p align="center"><a href="#türkçe">Türkçe ↓</a></p>
+
+<p align="center">
+  <img src="docs/screenshots/hero.png" alt="UzTerm with four agents on three accounts, a dev server and live limits">
+</p>
+
+---
+
+## Why UzTerm?
+
+You have three agents running, a dev server in a fourth pane, and two Claude accounts because one hits its limit by Wednesday. Then the terminal window closes, or the Mac restarts for an update, and everything is gone: the scrollback, the panes, and which conversation was running where.
+
+In UzTerm the shells don't belong to the window. A small background service owns them, and the window only shows them. Close it and open it again, and every tab is where you left it. After a reboot, each pane comes back with its output, and agents pick up their conversations again.
+
+## Features
+
+- 🛟 **Sessions that outlive the window.** Close the window, quit, crash, update or reboot: tabs, splits, scrollback and working folders come back. Agents that were running are resumed with their conversation id (`claude --resume …`, `codex resume …`).
+- 👥 **Every account, side by side.** Each Claude Code account is its own config folder, so you can run Personal, Work and Client next to each other in the same window. Codex (ChatGPT) accounts, plain shells and custom commands too. *Add account* creates the folder, opens a tab to log in and, if you like, adds a shell command such as `claude-work` to `~/.zshrc`.
+- 📊 **Limits at a glance.** The 5-hour and weekly limits of every account, live: in the sidebar, in the status bar and on the Usage page, with reset times and the tokens used on this Mac. Pick the account with headroom before you start.
+- 🗄 **Session vault.** Every conversation of every account in one searchable list (titles, prompts, folders). Read it, then **Resume**, **Resume in split**, **Fork** or export it as Markdown.
+- 🧭 **Agent-aware.** Each pane knows which account and agent runs in it and whether it is working or waiting for you. You get a notification when an agent finishes. The sidebar groups sessions by project.
+- 🪟 **Splits that stay out of your way.** Split right or down, or pick a 2, 3, 4 or 6 pane layout. Drag a pane by its header to move or swap it, or drop it on another tab. Double-click any tab, pane or folder to rename it.
+- 🌌 **Themes with a sky behind them.** 20 themes: 8 Uzmoon space themes, each with its own scene (moon, aurora, nebula, orbit, comet…), quiet originals and well-known classics (Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox…). Follow the system's light and dark mode, or set your own background picture with strength, blur and opacity.
+- 🔤 **Type the way you like.** Font picker with the fonts you have installed, weight, line height, letter spacing, cursor style, padding, dimmed inactive panes. WebGL rendering.
+- 🌍 **English and Turkish**, following your Mac's language or set by hand.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/usage.png" alt="Usage and limits of every account"></td>
+    <td><img src="docs/screenshots/vault.png" alt="Session vault"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Usage & limits of every account</sub></td>
+    <td align="center"><sub>Session vault: search, read, resume</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Appearance settings with themes and live preview">
+  <br><sub>Appearance: 20 themes, scenes, your own background, live preview</sub>
+</p>
+
+## Install
+
+1. Download the DMG for your Mac: **[Apple Silicon (M1–M5)](https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-arm64.dmg)** or **[Intel](https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-x64.dmg)**.
+2. Open it and drag **UzTerm** to **Applications**.
+3. The app is not notarized by Apple, so the first time you open it macOS stops it. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Or run this once in a terminal:
+
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/UzTerm.app
+   ```
+
+UzTerm finds the Claude Code and Codex accounts already on your Mac on first launch. To run agents you need [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and/or the [Codex CLI](https://github.com/openai/codex) installed. Without them, UzTerm is a regular terminal that keeps its sessions.
+
+## Keyboard shortcuts
+
+| Action | Keys | Action | Keys |
+| --- | --- | --- | --- |
+| New agent | `⌘N` | Command palette | `⌘P` |
+| New tab | `⌘T` | Toggle sidebar | `⌘B` |
+| Split right | `⌘D` | Vault | `⇧⌘O` |
+| Split down | `⇧⌘D` | Usage | `⇧⌘U` |
+| Layout: 2 · 3 · 4 · 6 panes | `⌥⌘2` `⌥⌘3` `⌥⌘4` `⌥⌘6` | Accounts | `⇧⌘A` |
+| Next pane | `⌘]` | Settings | `⌘,` |
+| Next / previous tab | `⇧⌘]` `⇧⌘[` | Find | `⌘F` |
+| Rename pane | `⇧⌘R` | Clear | `⌘K` |
+| Close pane | `⌘W` | Font size | `⌘=` `⌘-` `⌘0` |
+
+## How it works
+
+- The window is an Electron app with [xterm.js](https://xtermjs.org) (WebGL) on screen. The shells run in **`uzterm-daemon`**, a small background process that holds every pty ([node-pty](https://github.com/microsoft/node-pty)) and talks to the window over a Unix socket.
+- Closing or crashing the window doesn't touch the daemon. The next window attaches to it and gets each screen back exactly as it was.
+- The daemon writes each session's scrollback to disk. After a reboot, sessions come back with their output, and the agents that were running are started again with `--resume` and the conversation id they had.
+- Agents are recognized by process, and their conversation id and working/waiting state come from Claude Code's own session registry, so nothing is injected into your shell.
+- Quitting UzTerm with `⌘Q` leaves your sessions running in the background. To stop them all, use **Settings → Background service → Stop all sessions and quit**.
+- Everything UzTerm keeps is in `~/.uzterm`.
+
+## Privacy
+
+No account, no telemetry, no analytics. The only request UzTerm makes on its own is the limits check for Claude accounts. It goes straight from your Mac to Anthropic with that account's own login, which is read from the macOS keychain and never stored or sent anywhere else. Codex limits are read from local session files. Your conversations stay where Claude Code and Codex keep them, and the vault only reads them.
+
+## Build from source
+
+Requires macOS and Node.js 22 or later.
+
+```sh
+git clone https://github.com/ahmeterdgn/uzterm.git
+cd uzterm
+npm install        # also fixes node-pty permissions and patches xterm's WebGL renderer
+npm run dev        # run with hot reload
+npm test           # unit tests plus end-to-end daemon tests with real shells
+npm run dist       # DMGs for Apple Silicon and Intel in dist/
+```
+
+## License
+
+[MIT](LICENSE) © [Uzmoon](https://uzmoon.com)
+
+UzTerm is an independent project and is not affiliated with Anthropic or OpenAI. Claude, Claude Code, ChatGPT and Codex are trademarks of their owners.
+
+---
+
+<h1 align="center" id="türkçe">Türkçe</h1>
+
+<p align="center">
+  <b>Oturumlarını asla kaybetmeyen terminal.</b><br>
+  Birçok Claude Code ve Codex ajanını yan yana, tüm hesaplarında çalıştır;<br>
+  her hesabın 5 saatlik ve haftalık limiti gözünün önünde. Kapat, çöksün, yeniden başlat: hepsi geri gelir.
+</p>
+
+<p align="center">
+  <a href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-arm64.dmg"><img src="https://img.shields.io/badge/%C4%B0ndir-Apple%20Silicon-7FF0C8?style=for-the-badge&logo=apple&logoColor=white" alt="Apple Silicon için indir"></a>
+  &nbsp;
+  <a href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-x64.dmg"><img src="https://img.shields.io/badge/%C4%B0ndir-Intel-8FD0FF?style=for-the-badge&logo=apple&logoColor=white" alt="Intel için indir"></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/hero-tr.png" alt="UzTerm, Aurora temasıyla ve Türkçe arayüzle">
+</p>
+
+## Neden UzTerm?
+
+Üç ajan çalışıyor, dördüncü panelde geliştirme sunucusu açık; iki Claude hesabın var çünkü biri çarşambaya limite dayanıyor. Sonra terminal penceresi kapanıyor ya da Mac güncelleme için yeniden başlıyor ve her şey gidiyor: çıktılar, paneller, hangi sohbetin nerede çalıştığı.
+
+UzTerm'de kabuklar pencereye ait değil. Onları küçük bir arka plan servisi tutar, pencere yalnızca gösterir. Kapatıp yeniden aç, her sekme bıraktığın yerde. Bilgisayar yeniden başladıktan sonra her panel çıktısıyla geri gelir, ajanlar sohbetlerine kaldıkları yerden devam eder.
+
+## Özellikler
+
+- 🛟 **Pencereden uzun yaşayan oturumlar.** Pencereyi kapat, uygulamadan çık, çöksün, güncelle ya da yeniden başlat: sekmeler, bölünmüş paneller, çıktılar ve çalışma klasörleri geri gelir. Çalışan ajanlar sohbet kimlikleriyle devam ettirilir (`claude --resume …`, `codex resume …`).
+- 👥 **Tüm hesapların yan yana.** Her Claude Code hesabı kendi ayar klasörüdür; Kişisel, İş ve Müşteri hesaplarını aynı pencerede yan yana çalıştırırsın. Codex (ChatGPT) hesapları, düz kabuklar ve özel komutlar da olur. *Hesap ekle* klasörü oluşturur, giriş yapman için bir sekme açar, istersen `~/.zshrc`'ye `claude-is` gibi bir komut ekler.
+- 📊 **Limitler tek bakışta.** Her hesabın 5 saatlik ve haftalık limiti, canlı: kenar çubuğunda, durum çubuğunda ve Kullanım sayfasında; sıfırlanma zamanları ve bu Mac'te harcanan token'larla. Başlamadan önce limiti boş olan hesabı seç.
+- 🗄 **Oturum kasası.** Tüm hesapların tüm sohbetleri tek, aranabilir bir listede (başlık, istem, klasör). Oku, sonra **Devam et**, **Bölünmüş panelde devam et**, **Kopyasını başlat** ya da Markdown olarak dışa aktar.
+- 🧭 **Ajanları tanır.** Her panel içinde hangi hesabın ve ajanın çalıştığını, çalışıyor mu yoksa seni mi bekliyor bilir. Bir ajan işini bitirince bildirim gelir. Kenar çubuğu oturumları projeye göre gruplar.
+- 🪟 **Ayak altında dolaşmayan bölmeler.** Sağa ya da aşağı böl, ya da 2, 3, 4, 6 panelli bir yerleşim seç. Paneli başlığından sürükleyip taşı, yer değiştir ya da başka bir sekmeye bırak. Sekmeye, panele ya da klasöre çift tıkla, adını değiştir.
+- 🌌 **Arkasında gökyüzü olan temalar.** 20 tema: her biri kendi sahnesiyle 8 Uzmoon uzay teması (ay, kutup ışıkları, bulutsu, yörünge, kuyruklu yıldız…), sakin özgün temalar ve bilinen klasikler (Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox…). Sistemin açık/koyu moduna uyar; istersen kendi arka plan resmini koy, gücünü, bulanıklığını ve saydamlığını ayarla.
+- 🔤 **İstediğin gibi yaz.** Kurulu yazı tiplerinden seçim, kalınlık, satır yüksekliği, harf aralığı, imleç biçimi, kenar boşluğu, etkin olmayan panelleri soluklaştırma. WebGL ile çizim.
+- 🌍 **Türkçe ve İngilizce**; Mac'inin diline uyar ya da elle seçersin.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/usage-tr.png" alt="Tüm hesapların kullanımı ve limitleri"></td>
+    <td><img src="docs/screenshots/vault-tr.png" alt="Oturum kasası"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Tüm hesapların kullanımı ve limitleri</sub></td>
+    <td align="center"><sub>Oturum kasası: ara, oku, devam et</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshots/settings-tr.png" alt="Görünüm ayarları: temalar ve canlı önizleme">
+  <br><sub>Görünüm: 20 tema, sahneler, kendi arka planın, canlı önizleme</sub>
+</p>
+
+## Kurulum
+
+1. Mac'ine uygun DMG'yi indir: **[Apple Silicon (M1–M5)](https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-arm64.dmg)** ya da **[Intel](https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-x64.dmg)**.
+2. Aç ve **UzTerm**'i **Uygulamalar** klasörüne sürükle.
+3. Uygulama Apple tarafından onaylanmadığı (notarize edilmediği) için macOS ilk açılışta durdurur. **Sistem Ayarları → Gizlilik ve Güvenlik**'i aç, aşağı kaydır ve **Yine de Aç**'a tıkla. Ya da terminalde bir kez şunu çalıştır:
+
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/UzTerm.app
+   ```
+
+UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bulur. Ajan çalıştırmak için [Claude Code](https://docs.anthropic.com/en/docs/claude-code) ve/veya [Codex CLI](https://github.com/openai/codex) kurulu olmalı. Onlar olmadan da UzTerm, oturumlarını kaybetmeyen normal bir terminaldir.
+
+## Klavye kısayolları
+
+| İşlem | Tuşlar | İşlem | Tuşlar |
+| --- | --- | --- | --- |
+| Yeni ajan | `⌘N` | Komut paleti | `⌘P` |
+| Yeni sekme | `⌘T` | Kenar çubuğunu aç/kapat | `⌘B` |
+| Sağa böl | `⌘D` | Kasa | `⇧⌘O` |
+| Aşağı böl | `⇧⌘D` | Kullanım | `⇧⌘U` |
+| Yerleşim: 2 · 3 · 4 · 6 panel | `⌥⌘2` `⌥⌘3` `⌥⌘4` `⌥⌘6` | Hesaplar | `⇧⌘A` |
+| Sonraki panel | `⌘]` | Ayarlar | `⌘,` |
+| Sonraki / önceki sekme | `⇧⌘]` `⇧⌘[` | Bul | `⌘F` |
+| Paneli yeniden adlandır | `⇧⌘R` | Temizle | `⌘K` |
+| Paneli kapat | `⌘W` | Yazı boyutu | `⌘=` `⌘-` `⌘0` |
+
+## Nasıl çalışır?
+
+- Pencere, ekranda [xterm.js](https://xtermjs.org) (WebGL) kullanan bir Electron uygulamasıdır. Kabuklar ise **`uzterm-daemon`** içinde çalışır: tüm pty'leri ([node-pty](https://github.com/microsoft/node-pty)) tutan ve pencereyle bir Unix soketi üzerinden konuşan küçük bir arka plan süreci.
+- Pencereyi kapatmak ya da çökmesi daemon'a dokunmaz. Sonraki pencere ona bağlanır ve her ekranı tam bıraktığın gibi geri alır.
+- Daemon her oturumun çıktısını diske yazar. Bilgisayar yeniden başladıktan sonra oturumlar çıktılarıyla geri gelir; çalışan ajanlar sahip oldukları sohbet kimliğiyle `--resume` ile yeniden başlatılır.
+- Ajanlar süreç adından tanınır; sohbet kimliği ve çalışıyor/bekliyor durumu Claude Code'un kendi oturum kaydından okunur. Kabuğuna hiçbir şey eklenmez.
+- `⌘Q` ile çıkınca oturumların arka planda çalışmaya devam eder. Hepsini durdurmak için **Ayarlar → Arka plan servisi → Tüm oturumları durdur ve çık**.
+- UzTerm'in sakladığı her şey `~/.uzterm` klasöründedir.
+
+## Gizlilik
+
+Hesap yok, telemetri yok, analitik yok. UzTerm'in kendi başına yaptığı tek istek Claude hesaplarının limit sorgusudur: doğrudan Mac'inden Anthropic'e, o hesabın kendi girişiyle gider. Giriş bilgisi macOS anahtar zincirinden okunur, hiçbir yerde saklanmaz ve başka hiçbir yere gönderilmez. Codex limitleri yerel oturum dosyalarından okunur. Sohbetlerin Claude Code ve Codex'in tuttuğu yerde kalır, kasa onları yalnızca okur.
+
+## Kaynaktan derleme
+
+macOS ve Node.js 22 ya da üstü gerekir.
+
+```sh
+git clone https://github.com/ahmeterdgn/uzterm.git
+cd uzterm
+npm install        # node-pty izinlerini düzeltir ve xterm'in WebGL çizicisini yamalar
+npm run dev        # anlık yenilemeyle çalıştır
+npm test           # birim testleri ve gerçek kabuklarla uçtan uca daemon testleri
+npm run dist       # Apple Silicon ve Intel DMG'leri dist/ klasörüne
+```
+
+## Lisans
+
+[MIT](LICENSE) © [Uzmoon](https://uzmoon.com)
+
+UzTerm bağımsız bir projedir; Anthropic ya da OpenAI ile bağlantısı yoktur. Claude, Claude Code, ChatGPT ve Codex sahiplerinin ticari markalarıdır.

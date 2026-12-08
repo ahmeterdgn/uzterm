@@ -1,0 +1,93 @@
+import type { AttachReply, ListReply } from '@shared/protocol'
+import type {
+  AccountUsage,
+  AgentKind,
+  CreateSessionOptions,
+  DaemonStatus,
+  Profile,
+  RecentProject,
+  SessionMeta,
+  Settings,
+  TranscriptEntry,
+  VaultSession,
+  Workspace
+} from '@shared/types'
+
+export interface BootInfo {
+  settings: Settings
+  profiles: Profile[]
+  workspace: Workspace | null
+  lang: 'tr' | 'en'
+  home: string
+  version: string
+  platform: string
+  daemon: DaemonStatus | null
+}
+
+type Off = () => void
+
+export interface Uz {
+  boot(): Promise<BootInfo>
+  pty: {
+    create(opts: CreateSessionOptions): Promise<SessionMeta>
+    /** null when the service has no such session (yet). */
+    attach(id: string): Promise<AttachReply | null>
+    list(): Promise<ListReply>
+    kill(id: string): Promise<boolean>
+    signal(id: string, action: 'renice' | 'interrupt'): Promise<boolean>
+    input(id: string, d: string): void
+    resize(id: string, cols: number, rows: number): void
+    detach(id: string): void
+    forget(id: string): void
+    onData(cb: (id: string, d: string) => void): Off
+    onMeta(cb: (id: string, meta: SessionMeta) => void): Off
+    onExit(cb: (id: string, code: number) => void): Off
+  }
+  daemon: {
+    status(): Promise<DaemonStatus>
+    restart(): Promise<void>
+    onReconnected(cb: () => void): Off
+    onDisconnected(cb: () => void): Off
+  }
+  ws: { save(ws: Workspace): void }
+  settings: { set(patch: Partial<Settings>): Promise<{ settings: Settings; lang: 'tr' | 'en' }> }
+  profiles: {
+    save(list: Profile[]): Promise<Profile[]>
+    detect(): Promise<Profile[]>
+    create(input: { kind: 'claude' | 'codex'; name: string; color: string; addAlias: boolean }): Promise<{ profile: Profile; aliasAdded: boolean; profiles: Profile[] }>
+  }
+  usage: { get(force?: boolean): Promise<AccountUsage[]> }
+  vault: {
+    list(): Promise<{ ready: boolean; sessions: VaultSession[] }>
+    refresh(): Promise<void>
+    running(): Promise<string[]>
+    transcript(file: string, kind: AgentKind): Promise<TranscriptEntry[]>
+    exportMarkdown(file: string, kind: AgentKind, title: string): Promise<string | null>
+    onUpdate(cb: () => void): Off
+  }
+  app: {
+    projects(): Promise<RecentProject[]>
+    pickFolder(start?: string): Promise<string | null>
+    pickImage(): Promise<string | null>
+    readImage(p: string): Promise<Uint8Array | null>
+    exists(p: string): Promise<boolean>
+    openExternal(url: string): Promise<void>
+    reveal(p: string): Promise<void>
+    openPath(p: string): Promise<string>
+    notify(o: { title: string; body: string; paneId?: string }): Promise<void>
+    badge(n: number): Promise<void>
+    bounce(): Promise<void>
+    clipboardImageOnly(): Promise<boolean>
+    copy(text: string): Promise<void>
+    tools(): Promise<{ claude: boolean; codex: boolean }>
+    quitStop(): Promise<void>
+    paths(): Promise<{ home: string; log: string }>
+    pathForFile(f: File): string
+    onMenu(cb: (cmd: string) => void): Off
+    onFocusPane(cb: (paneId: string) => void): Off
+    onOpenFolder(cb: (path: string) => void): Off
+    onWindowFocus(cb: (focused: boolean) => void): Off
+  }
+}
+
+export const uz = (window as unknown as { uz: Uz }).uz

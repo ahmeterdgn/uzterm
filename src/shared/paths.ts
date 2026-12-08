@@ -1,0 +1,53 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+/** Where UzTerm keeps its state. Override with UZTERM_HOME (used by tests). */
+export function uztermHome(): string {
+  return process.env.UZTERM_HOME || join(homedir(), '.uzterm')
+}
+
+export const paths = {
+  get home() {
+    return uztermHome()
+  },
+  get socket() {
+    return join(uztermHome(), 'daemon.sock')
+  },
+  get pidFile() {
+    return join(uztermHome(), 'daemon.pid')
+  },
+  get daemonLog() {
+    return join(uztermHome(), 'daemon.log')
+  },
+  get sessions() {
+    return join(uztermHome(), 'sessions.json')
+  },
+  get scrollback() {
+    return join(uztermHome(), 'scrollback')
+  },
+  get workspace() {
+    return join(uztermHome(), 'workspace.json')
+  },
+  get settings() {
+    return join(uztermHome(), 'settings.json')
+  },
+  get profiles() {
+    return join(uztermHome(), 'profiles.json')
+  },
+  get vaultIndex() {
+    return join(uztermHome(), 'vault-index.json')
+  }
+}
+
+/** "/Users/me/x" -> "~/x" */
+export function tildify(p: string, home = homedir()): string {
+  if (!p) return p
+  if (p === home) return '~'
+  return p.startsWith(home + '/') ? '~' + p.slice(home.length) : p
+}
+
+export function expandTilde(p: string, home = homedir()): string {
+  if (p === '~') return home
+  if (p.startsWith('~/')) return join(home, p.slice(2))
+  return p.replace(/^\$HOME(?=\/|$)/, home).replace(/^\$\{HOME\}(?=\/|$)/, home)
+}

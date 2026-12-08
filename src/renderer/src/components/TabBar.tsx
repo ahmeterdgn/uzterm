@@ -1,0 +1,193 @@
+import { useEffect, useRef, useState } from 'react'
+import { LayoutGrid, PanelLeft, Plus, X } from 'lucide-react'
+import type { TabState } from '@shared/types'
+import { InlineEdit } from './InlineEdit'
+import { endPaneDrag, usePaneDrag } from '../lib/paneDrag'
+import { applyLayout, closeTab, movePaneTo, renamePane, renameTab, moveTab, openOverlay, openTab, paneMeta, paneProfile, paneTitle, selectTab, updateSettings, useApp, type AppState, type LayoutPreset } from '../store/app'
+import { paneIds } from '../lib/layout'
+import { t, useLang } from '../lib/i18n'
+import { paneStatus, StatusDot, type PaneStatus } from './bits'
+
+const RANK: Record<PaneStatus, number> = { attention: 5, busy: 4, idle: 3, running: 2, shell: 1, off: 0 }
+
+function tabStatus(tab: TabState, s: AppState): PaneStatus {
+  let best: PaneStatus = 'off'
+  for (const id of paneIds(tab.root)) {
+    const st = paneStatus(paneMeta(id, s), !!s.attention[id])
+    if (RANK[st] > RANK[best]) best = st
+  }
+  return best
+}
+
+function Tab({ tab, index, active }: { tab: TabState; index: number; active: boolean }) {
+  const status = useApp((s) => tabStatus(tab, s))
+  const title = useApp((s) => tab.label || paneTitle(tab.activePane, s))
+  const profile = useApp((s) => paneProfile(tab.activePane, s))
+  const count = paneIds(tab.root).length
+  const [over, setOver] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const spring = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const paneDrag = () => usePaneDrag.getState().src
+  return (
+    <div
+      className={`tab${active ? ' active' : ''}${over ? ' drop' : ''}`}
+      draggable={!editing}
+      onDragStart={(e) => e.dataTransfer.setData('text/uzterm-tab', String(index))}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('text/uzterm-tab') || paneDrag()) {
+          e.preventDefault()
+          setOver(true)
+        }
+      }}
+      onDragEnter={() => {
+        // Holding a dragged pane over a tab opens it, so it can be dropped next to a terminal there.
+        if (!paneDrag() || active) return
+        clearTimeout(spring.current)
+        spring.current = setTimeout(() => selectTab(tab.id), 550)
+      }}
+      onDragLeave={() => {
+        setOver(false)
+        clearTimeout(spring.current)
+      }}
+      onDrop={(e) => {
+        setOver(false)
+        clearTimeout(spring.current)
+        const src = paneDrag()
+        if (src) {
+          e.preventDefault()
+          movePaneTo(src, tab.activePane, 'right')
+          endPaneDrag()
+          return
+        }
+        const from = Number(e.dataTransfer.getData('text/uzterm-tab'))
+        if (!Number.isNaN(from) && from !== index) moveTab(from, index)
+      }}
+      onMouseDown={(e) => {
+        if (e.button === 1) {
+          e.preventDefault()
+          closeTab(tab.id)
+        }
+      }}
+      onClick={() => selectTab(tab.id)}
+      onDoubleClick={() => setEditing(true)}
+      title={`${title}\n${t('tab.renameHint')}`}
+    >
+      {profile && profile.kind !== 'shell' && <span className="tab-acc" style={{ background: profile.color }} />}
+      <StatusDot status={status} size={7} />
+      {editing ? (
+        <InlineEdit
+          value={title}
+          className="tab-edit"
+          onDone={(v) => {
+            setEditing(false)
+            if (v === null) return
+            // One pane: the name belongs to the session (sidebar shows it too); several: to the tab.
+            if (count > 1) renameTab(tab.id, v)
+            else renamePane(tab.activePane, v)
+          }}
+        />
+      ) : (
+        <span className="tab-title">{title}</span>
+      )}
+      {count > 1 && <span className="tab-count">{count}</span>}
+      {index < 9 && <span className="tab-key">⌘{index + 1}</span>}
+      <button
+        className="tab-x icon-btn"
+        title={t('tab.close')}
+        onClick={(e) => {
+          e.stopPropagation()
+          closeTab(tab.id)
+        }}
+      >
+        <X size={12} />
+      </button>
+    </div>
+  )
+}
+
+const PRESETS: { id: LayoutPreset; cols: number; rows: number; keys: string }[] = [
+  { id: 'cols2', cols: 2, rows: 1, keys: '⌥⌘2' },
+  { id: 'rows2', cols: 1, rows: 2, keys: '⇧⌥⌘2' },
+  { id: 'cols3', cols: 3, rows: 1, keys: '⌥⌘3' },
+  { id: 'grid4', cols: 2, rows: 2, keys: '⌥⌘4' },
+  { id: 'grid6', cols: 3, rows: 2, keys: '⌥⌘6' }
+]
+
+function LayoutPicker() {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    window.addEventListener('mousedown', close)
+    window.addEventListener('keydown', close)
+    return () => {
+      window.removeEventListener('mousedown', close)
+      window.removeEventListener('keydown', close)
+    }
+  }, [open])
+  return (
+    <div className="layout-picker" ref={ref}>
+      <button className={`icon-btn${open ? ' on' : ''}`} title={t('layout.title')} onClick={() => setOpen((o) => !o)}>
+        <LayoutGrid size={15} />
+      </button>
+      {open && (
+        <div className="layout-menu">
+          <div className="layout-menu-title">{t('layout.title')}</div>
+          {PRESETS.map((p) => (
+            <button
+              key={p.id}
+              className="layout-item"
+              onClick={() => {
+                setOpen(false)
+                applyLayout(p.id)
+              }}
+            >
+              <span className="layout-mini" style={{ gridTemplateColumns: `repeat(${p.cols}, 1fr)`, gridTemplateRows: `repeat(${p.rows}, 1fr)` }}>
+                {Array.from({ length: p.cols * p.rows }, (_, i) => (
+                  <i key={i} />
+                ))}
+              </span>
+              <span className="layout-label">{t(`layout.${p.id}`)}</span>
+              <span className="layout-keys">{p.keys}</span>
+            </button>
+          ))}
+          <div className="layout-hint">{t('layout.hint')}</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function TabBar() {
+  useLang()
+  const tabs = useApp((s) => s.tabs)
+  const activeTab = useApp((s) => s.activeTab)
+  const sidebarHidden = useApp((s) => s.settings.sidebarHidden)
+  const platform = useApp((s) => s.platform)
+  const view = useApp((s) => s.view)
+  return (
+    <header className={`titlebar drag${sidebarHidden && platform === 'darwin' ? ' inset' : ''}`}>
+      <button className="icon-btn no-drag sidebar-toggle" title="⌘B" onClick={() => void updateSettings({ sidebarHidden: !sidebarHidden })}>
+        <PanelLeft size={15} />
+      </button>
+      <div className="tabs no-drag" onDoubleClick={(e) => e.target === e.currentTarget && openTab()}>
+        {tabs.map((tab, i) => (
+          <Tab key={tab.id} tab={tab} index={i} active={tab.id === activeTab && view === 'terminal'} />
+        ))}
+        <button className="icon-btn new-tab" title={`${t('tab.new')} ⌘T`} onClick={() => openTab()}>
+          <Plus size={15} />
+        </button>
+      </div>
+      <div className="titlebar-right no-drag">
+        <LayoutPicker />
+        <button className="btn ghost small" onClick={() => openOverlay({ type: 'newAgent' })}>
+          <Plus size={13} />
+          {t('sidebar.newAgent')}
+        </button>
+      </div>
+    </header>
+  )
+}

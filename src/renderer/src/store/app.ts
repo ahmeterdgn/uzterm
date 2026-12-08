@@ -1,0 +1,804 @@
+import { create } from 'zustand'
+import type { AccountUsage, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, VaultSession, Workspace, SidebarLayout, PaneNode } from '@shared/types'
+import { DEFAULT_SETTINGS } from '@shared/types'
+import { uz } from '../api'
+import { setLang, t, type UiLang } from '../lib/i18n'
+import { applyUiTheme, effectiveTheme, sceneFor } from '../lib/themes'
+import { grid, paneIds, remove, split, uid, swap as swapPanes } from '../lib/layout'
+import { baseName, clock } from '../lib/format'
+import { profileForHome, resumeAgent, type LaunchSpec } from '../lib/launch'
+import { focusTerminal } from '../lib/terms'
+
+export type View = 'terminal' | 'vault' | 'usage' | 'accounts' | 'settings'
+
+export type Overlay =
+  | { type: 'newAgent'; cwd?: string; profileId?: string; where?: Where; folder?: string }
+  | { type: 'palette' }
+  | { type: 'rename'; paneId: string }
+  | { type: 'confirm'; title: string; body: string; yes: string; onYes: () => void }
+  | { type: 'addAccount' }
+  | { type: 'welcome' }
+  | { type: 'about' }
+
+export type Where = 'tab' | 'right' | 'down'
+
+export interface PaneSpec extends LaunchSpec {
+  cwd: string
+}
+
+export interface AppState {
+  booted: boolean
+  bootError?: string
+  lang: UiLang
+  settings: Settings
+  /** The system's light/dark mode (for themes that follow it). */
+  systemDark: boolean
+  profiles: Profile[]
+  home: string
+  version: string
+  platform: string
+  tabs: TabState[]
+  panes: Record<string, PaneState>
+  activeTab: string
+  /** How to create the session of a pane that does not exist yet (not persisted). */
+  specs: Record<string, PaneSpec>
+  /** Live session state from the daemon, by session id. */
+  metas: Record<string, SessionMeta>
+  /** Sessions saved before the daemon restarted, by session id. */
+  saved: Record<string, SessionMeta>
+  /** Panes whose agent finished while you were looking elsewhere. */
+  attention: Record<string, number>
+  view: View
+  overlay: Overlay | null
+  usage: AccountUsage[]
+  usageLoading: boolean
+  vault: VaultSession[]
+  vaultReady: boolean
+  windowFocused: boolean
+  connected: boolean
+  /** Bumped when the daemon reconnects so panes attach again. */
+  epoch: number
+  /** Folder the vault is filtered to when opened from "new agent". */
+  vaultScope: string | null
+  sidebar: SidebarLayout
+}
+
+export const useApp = create<AppState>(() => ({
+  booted: false,
+  lang: 'en',
+  settings: DEFAULT_SETTINGS,
+  systemDark: window.matchMedia('(prefers-color-scheme: dark)').matches,
+  profiles: [],
+  home: '',
+  version: '',
+  platform: 'darwin',
+  tabs: [],
+  panes: {},
+  activeTab: '',
+  specs: {},
+  metas: {},
+  saved: {},
+  attention: {},
+  view: 'terminal',
+  overlay: null,
+  usage: [],
+  usageLoading: false,
+  vault: [],
+  vaultReady: false,
+  windowFocused: true,
+  connected: true,
+  epoch: 0,
+  vaultScope: null,
+  sidebar: { folders: [], order: [], collapsed: [], paneOrder: [] }
+}))
+
+const get = useApp.getState
+const set = useApp.setState
+
+// ---------------------------------------------------------------------------
+// Selectors
+
+export function activeTab(s: AppState = get()): TabState | undefined {
+  return s.tabs.find((t) => t.id === s.activeTab)
+}
+
+export function activePaneId(s: AppState = get()): string | undefined {
+  return activeTab(s)?.activePane
+}
+
+export function paneMeta(paneId: string, s: AppState = get()): SessionMeta | undefined {
+  const p = s.panes[paneId]
+  return p ? s.metas[p.sessionId] : undefined
+}
+
+export function paneBySession(sessionId: string, s: AppState = get()): string | undefined {
+  return Object.values(s.panes).find((p) => p.sessionId === sessionId)?.id
+}
+
+export function tabOfPane(paneId: string, s: AppState = get()): TabState | undefined {
+  return s.tabs.find((t) => paneIds(t.root).includes(paneId))
+}
+
+/** Folder of the pane: where its agent works, else the shell's directory. */
+export function paneCwd(paneId: string, s: AppState = get()): string {
+  const m = paneMeta(paneId, s)
+  return m?.agent?.cwd || m?.cwd || s.specs[paneId]?.cwd || s.saved[s.panes[paneId]?.sessionId]?.cwd || s.home
+}
+
+export function paneProfile(paneId: string, s: AppState = get()): Profile | undefined {
+  const m = paneMeta(paneId, s)
+  if (m?.agent) {
+    const p = profileForHome(s.profiles, m.agent.kind, m.agent.home, s.home)
+    if (p) return p
+  }
+  const id = s.panes[paneId]?.profileId
+  return id ? s.profiles.find((p) => p.id === id) : undefined
+}
+
+export function paneTitle(paneId: string, s: AppState = get()): string {
+  const pane = s.panes[paneId]
+  if (!pane) return ''
+  if (pane.label) return pane.label
+  const m = s.metas[pane.sessionId]
+  if (m?.agent?.name) return m.agent.name
+  if (m?.agent) return m.agent.kind === 'claude' ? 'Claude' : 'Codex'
+  if (m?.foreground) return m.foreground
+  return baseName(paneCwd(paneId, s), s.home) || 'zsh'
+}
+
+export function profileById(id: string | undefined, s: AppState = get()): Profile | undefined {
+  return id ? s.profiles.find((p) => p.id === id) : undefined
+}
+
+// ---------------------------------------------------------------------------
+// Workspace persistence
+
+let saveTimer: number | undefined
+useApp.subscribe((s, prev) => {
+  if (!s.booted) return
+  if (s.tabs === prev.tabs && s.panes === prev.panes && s.activeTab === prev.activeTab && s.sidebar === prev.sidebar) return
+  clearTimeout(saveTimer)
+  saveTimer = window.setTimeout(() => {
+    const st = get()
+    const ws: Workspace = { version: 1, tabs: st.tabs, panes: st.panes, activeTab: st.activeTab, sidebar: pruneSidebar(st.sidebar, st.panes) }
+    uz.ws.save(ws)
+  }, 250)
+})
+
+// ---------------------------------------------------------------------------
+// Boot
+
+export async function boot(): Promise<void> {
+  let info
+  try {
+    info = await uz.boot()
+  } catch (e) {
+    set({ bootError: String((e as Error).message || e) })
+    return
+  }
+  setLang(info.lang)
+  set({ settings: info.settings })
+  applyAppearance()
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+    set({ systemDark: e.matches })
+    applyAppearance()
+  })
+  let list = { live: [] as SessionMeta[], saved: [] as SessionMeta[] }
+  try {
+    list = await uz.pty.list()
+  } catch (e) {
+    set({ bootError: String((e as Error).message || e) })
+    return
+  }
+  const metas: Record<string, SessionMeta> = {}
+  for (const m of list.live) metas[m.id] = m
+  const saved: Record<string, SessionMeta> = {}
+  for (const m of list.saved) saved[m.id] = m
+
+  const ws = info.workspace
+  const tabs: TabState[] = []
+  const panes: Record<string, PaneState> = {}
+  const known = (sid: string) => !!metas[sid] || !!saved[sid]
+  for (const tab of ws?.tabs || []) {
+    let root: TabState['root'] | null = tab.root
+    for (const pid of paneIds(tab.root)) {
+      const p = ws!.panes[pid]
+      if (p && known(p.sessionId)) panes[pid] = p
+      else root = root && remove(root, pid)
+    }
+    if (root) {
+      const ids = paneIds(root)
+      tabs.push({ ...tab, root, activePane: ids.includes(tab.activePane) ? tab.activePane : ids[0] })
+    }
+  }
+
+  // Sessions nobody shows (the window was gone when they started, or the
+  // workspace file is older): give each its own tab so nothing is hidden.
+  const shown = new Set(Object.values(panes).map((p) => p.sessionId))
+  const orphans = [...list.live, ...list.saved].filter((m) => !shown.has(m.id)).sort((a, b) => a.createdAt - b.createdAt)
+  for (const m of orphans) {
+    const paneId = uid()
+    panes[paneId] = { id: paneId, sessionId: m.id, profileId: m.profileId }
+    tabs.push({ id: uid(), root: { type: 'pane', id: paneId }, activePane: paneId })
+  }
+
+  const activeTabId = ws?.activeTab && tabs.some((t) => t.id === ws.activeTab) ? ws.activeTab : tabs[0]?.id || ''
+  set({
+    booted: true,
+    lang: info.lang,
+    settings: info.settings,
+    profiles: info.profiles,
+    home: info.home,
+    version: info.version,
+    platform: info.platform,
+    tabs,
+    panes,
+    activeTab: activeTabId,
+    metas,
+    saved,
+    connected: true,
+    sidebar: pruneSidebar({ folders: [], order: [], collapsed: [], paneOrder: [], ...(ws?.sidebar || {}) }, panes),
+    overlay: info.settings.onboarded ? null : { type: 'welcome' }
+  })
+  if (!tabs.length) openTab()
+
+  void refreshUsage()
+  void refreshVault()
+}
+
+// ---------------------------------------------------------------------------
+// Creating sessions
+
+/** Options to (re)create the daemon session behind a pane. */
+export function createOptions(paneId: string, cols: number, rows: number): CreateSessionOptions {
+  const s = get()
+  const pane = s.panes[paneId]
+  const spec = s.specs[paneId]
+  const old = s.saved[pane.sessionId]
+  const shell = s.settings.shell || undefined
+  if (old) {
+    // Coming back after a restart: same folder, previous screen above, agent resumed.
+    const profile = profileById(old.profileId || pane.profileId, s)
+    const resume = old.agent && s.settings.autoResumeAgents ? resumeAgent(s.profiles, old.agent, s.home) : null
+    return {
+      id: pane.sessionId,
+      cwd: old.cwd || s.home,
+      cols,
+      rows,
+      profileId: resume?.profileId || old.profileId,
+      env: resume?.env ?? profile?.env,
+      launch: resume?.launch,
+      restore: true,
+      banner: t('restore.banner', { date: clock(old.lastOutputAt || Date.now()) }),
+      shell
+    }
+  }
+  return {
+    id: pane.sessionId,
+    cwd: spec?.cwd || s.home,
+    cols,
+    rows,
+    profileId: spec?.profileId || pane.profileId,
+    env: spec?.env,
+    launch: spec?.launch,
+    shell
+  }
+}
+
+/** Called by a pane once its session exists again. */
+export function sessionCreated(paneId: string, meta: SessionMeta): void {
+  set((s) => {
+    const saved = { ...s.saved }
+    delete saved[meta.id]
+    const specs = { ...s.specs }
+    delete specs[paneId]
+    return { saved, specs, metas: { ...s.metas, [meta.id]: meta } }
+  })
+}
+
+function makePane(spec: PaneSpec, label?: string): { paneId: string; pane: PaneState } {
+  const paneId = uid()
+  const pane: PaneState = { id: paneId, sessionId: uid(), profileId: spec.profileId, label }
+  set((s) => ({ panes: { ...s.panes, [paneId]: pane }, specs: { ...s.specs, [paneId]: spec } }))
+  return { paneId, pane }
+}
+
+function currentCwd(): string {
+  const id = activePaneId()
+  return id ? paneCwd(id) : get().home
+}
+
+export function openTab(spec?: Partial<PaneSpec>, label?: string): string {
+  const s = get()
+  const cwd = spec?.cwd || (s.tabs.length ? currentCwd() : s.home)
+  const { paneId } = makePane({ ...spec, cwd }, label)
+  const tab: TabState = { id: uid(), root: { type: 'pane', id: paneId }, activePane: paneId }
+  set((st) => {
+    const idx = st.tabs.findIndex((t) => t.id === st.activeTab)
+    const tabs = [...st.tabs]
+    tabs.splice(idx === -1 ? tabs.length : idx + 1, 0, tab)
+    return { tabs, activeTab: tab.id, view: 'terminal', overlay: null }
+  })
+  return paneId
+}
+
+export function splitPane(dir: 'right' | 'down', spec?: Partial<PaneSpec>, target?: string, label?: string): string | undefined {
+  const s = get()
+  const tab = target ? tabOfPane(target, s) : activeTab(s)
+  if (!tab) return openTab(spec, label)
+  const from = target || tab.activePane
+  const { paneId } = makePane({ ...spec, cwd: spec?.cwd || paneCwd(from, s) }, label)
+  set((st) => ({
+    tabs: st.tabs.map((t) => (t.id === tab.id ? { ...t, root: split(t.root, from, paneId, dir === 'right' ? 'row' : 'column'), activePane: paneId } : t)),
+    activeTab: tab.id,
+    view: 'terminal',
+    overlay: null
+  }))
+  return paneId
+}
+
+export type LayoutPreset = 'cols2' | 'rows2' | 'cols3' | 'grid4' | 'grid6'
+export const LAYOUT_COUNT: Record<LayoutPreset, number> = { cols2: 2, rows2: 2, cols3: 3, grid4: 4, grid6: 6 }
+
+/**
+ * Arranges the current tab as a ready-made layout (two side by side, a 2×2
+ * grid…). Missing terminals open in the same folder; no session is closed.
+ */
+export function applyLayout(preset: LayoutPreset): void {
+  const s = get()
+  const tab = activeTab(s)
+  if (!tab) {
+    openTab()
+    applyLayout(preset)
+    return
+  }
+  const ids = paneIds(tab.root)
+  const cwd = paneCwd(tab.activePane, s)
+  while (ids.length < LAYOUT_COUNT[preset]) ids.push(makePane({ cwd }).paneId)
+  const leaf = (id: string): PaneNode => ({ type: 'pane', id })
+  const line = (dir: 'row' | 'column'): PaneNode => ({ type: 'split', id: uid(), dir, children: ids.map(leaf), sizes: ids.map(() => 1) })
+  const root = preset === 'rows2' ? line('column') : preset === 'cols2' || preset === 'cols3' ? line('row') : grid(ids)
+  set((st) => ({ tabs: st.tabs.map((t) => (t.id === tab.id ? { ...t, root } : t)), view: 'terminal', overlay: null }))
+}
+
+export function launchIn(where: Where, spec: Partial<PaneSpec>, label?: string): string | undefined {
+  if (where === 'tab') return openTab(spec, label)
+  return splitPane(where, spec, undefined, label)
+}
+
+// ---------------------------------------------------------------------------
+// Closing
+
+function removePane(paneId: string): void {
+  set((s) => {
+    const tab = tabOfPane(paneId, s)
+    const panes = { ...s.panes }
+    delete panes[paneId]
+    const specs = { ...s.specs }
+    delete specs[paneId]
+    const attention = { ...s.attention }
+    delete attention[paneId]
+    if (!tab) return { panes, specs, attention }
+    const root = remove(tab.root, paneId)
+    let tabs: TabState[]
+    let active = s.activeTab
+    if (root) {
+      const ids = paneIds(root)
+      tabs = s.tabs.map((t) => (t.id === tab.id ? { ...t, root, activePane: ids.includes(t.activePane) ? t.activePane : ids[ids.length - 1] } : t))
+    } else {
+      const idx = s.tabs.findIndex((t) => t.id === tab.id)
+      tabs = s.tabs.filter((t) => t.id !== tab.id)
+      if (active === tab.id) active = tabs[Math.min(idx, tabs.length - 1)]?.id || ''
+    }
+    return { panes, specs, attention, tabs, activeTab: active }
+  })
+  updateBadge()
+  if (!get().tabs.length) openTab({ cwd: get().home })
+}
+
+function busyThing(paneId: string): string | null {
+  const s = get()
+  const m = paneMeta(paneId, s)
+  if (!m || !m.alive) return null
+  if (m.agent) return m.agent.status === 'busy' ? t('confirm.close.agent', { name: paneTitle(paneId, s) }) : t('confirm.close.body', { prog: m.agent.kind === 'claude' ? 'Claude' : 'Codex' })
+  if (m.foreground) return t('confirm.close.body', { prog: m.foreground })
+  return null
+}
+
+export function closePane(paneId: string | undefined = activePaneId(), force = false): void {
+  if (!paneId) return
+  const s = get()
+  const pane = s.panes[paneId]
+  if (!pane) return
+  const busy = busyThing(paneId)
+  if (!force && busy && s.settings.confirmClose) {
+    set({ overlay: { type: 'confirm', title: t('confirm.close.title'), body: busy, yes: t('confirm.yes'), onYes: () => closePane(paneId, true) } })
+    return
+  }
+  void uz.pty.kill(pane.sessionId).catch(() => undefined)
+  removePane(paneId)
+}
+
+export function closeTab(tabId: string = get().activeTab, force = false): void {
+  const tab = get().tabs.find((t) => t.id === tabId)
+  if (!tab) return
+  const ids = paneIds(tab.root)
+  const busy = ids.filter((id) => busyThing(id))
+  if (!force && busy.length && get().settings.confirmClose) {
+    set({
+      overlay: {
+        type: 'confirm',
+        title: t('confirm.close.tab'),
+        body: busy.length === 1 ? busyThing(busy[0])! : t('confirm.close.tabBody', { n: busy.length }),
+        yes: t('confirm.yes'),
+        onYes: () => closeTab(tabId, true)
+      }
+    })
+    return
+  }
+  for (const id of ids) closePane(id, true)
+}
+
+// ---------------------------------------------------------------------------
+// Focus & navigation
+
+export function focusPane(paneId: string): void {
+  const tab = tabOfPane(paneId)
+  if (!tab) return
+  set((s) => {
+    const attention = { ...s.attention }
+    delete attention[paneId]
+    return {
+      tabs: s.tabs.map((t) => (t.id === tab.id ? { ...t, activePane: paneId } : t)),
+      activeTab: tab.id,
+      view: 'terminal',
+      attention
+    }
+  })
+  updateBadge()
+  focusTerminal(paneId)
+}
+
+export function selectTab(tabId: string): void {
+  const tab = get().tabs.find((t) => t.id === tabId)
+  if (tab) focusPane(tab.activePane)
+}
+
+export function cycleTab(delta: number): void {
+  const s = get()
+  if (!s.tabs.length) return
+  const idx = s.tabs.findIndex((t) => t.id === s.activeTab)
+  selectTab(s.tabs[(idx + delta + s.tabs.length) % s.tabs.length].id)
+}
+
+export function cyclePane(delta: number): void {
+  const tab = activeTab()
+  if (!tab) return
+  const ids = paneIds(tab.root)
+  const idx = ids.indexOf(tab.activePane)
+  focusPane(ids[(idx + delta + ids.length) % ids.length])
+}
+
+export function moveTab(from: number, to: number): void {
+  set((s) => {
+    const tabs = [...s.tabs]
+    const [t] = tabs.splice(from, 1)
+    tabs.splice(to, 0, t)
+    return { tabs }
+  })
+}
+
+/** Puts every pane of a project into one tab, as a grid. */
+export function gatherProject(cwd: string): void {
+  const s = get()
+  gatherPanes(
+    Object.keys(s.panes).filter((id) => paneCwd(id, s) === cwd),
+    baseName(cwd, s.home)
+  )
+}
+
+/** Puts the given panes side by side in one new tab. */
+export function gatherPanes(ids: string[], label?: string): void {
+  if (ids.length < 2) {
+    if (ids[0]) focusPane(ids[0])
+    return
+  }
+  const tab: TabState = { id: uid(), root: grid(ids), activePane: ids[0], label }
+  set((st) => {
+    let tabs = st.tabs.map((t) => {
+      let root: TabState['root'] | null = t.root
+      for (const id of ids) root = root && remove(root, id)
+      return root ? { ...t, root, activePane: paneIds(root).includes(t.activePane) ? t.activePane : paneIds(root)[0] } : null
+    })
+    tabs = tabs.filter(Boolean)
+    return { tabs: [...(tabs as TabState[]), tab], activeTab: tab.id, view: 'terminal' }
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Sidebar folders (arranged by dragging)
+
+export const folderKey = (id: string): string => `f:${id}`
+export const projectKey = (cwd: string): string => `cwd:${cwd}`
+
+function pruneSidebar(sb: SidebarLayout, panes: Record<string, PaneState>): SidebarLayout {
+  return {
+    ...sb,
+    folders: sb.folders.map((f) => ({ ...f, panes: f.panes.filter((p) => panes[p]) })),
+    paneOrder: sb.paneOrder.filter((p) => panes[p])
+  }
+}
+
+function setSidebar(fn: (sb: SidebarLayout) => SidebarLayout): void {
+  set((s) => ({ sidebar: fn(s.sidebar) }))
+}
+
+/** Inserts `item` into `list` before/after `ref` (or at the end), without duplicates. */
+function placeIn<T>(list: T[], item: T, ref?: T, after = false): T[] {
+  const out = list.filter((x) => x !== item)
+  const i = ref === undefined ? -1 : out.indexOf(ref)
+  if (i === -1) out.push(item)
+  else out.splice(after ? i + 1 : i, 0, item)
+  return out
+}
+
+export function createFolder(name: string, paneId?: string, nearKey?: string): string {
+  const id = uid()
+  setSidebar((sb) => ({
+    ...sb,
+    folders: [...sb.folders.map((f) => ({ ...f, panes: f.panes.filter((p) => p !== paneId) })), { id, name, panes: paneId ? [paneId] : [] }],
+    order: nearKey ? placeIn(sb.order.includes(nearKey) ? sb.order : [...sb.order, nearKey], folderKey(id), nearKey) : sb.order
+  }))
+  return id
+}
+
+export function renameFolder(id: string, name: string): void {
+  if (!name.trim()) return
+  setSidebar((sb) => ({ ...sb, folders: sb.folders.map((f) => (f.id === id ? { ...f, name: name.trim() } : f)) }))
+}
+
+/** Removes the folder only; its sessions go back to their project groups. */
+export function deleteFolder(id: string): void {
+  setSidebar((sb) => ({ ...sb, folders: sb.folders.filter((f) => f.id !== id), order: sb.order.filter((k) => k !== folderKey(id)) }))
+}
+
+export function toggleCollapsed(key: string): void {
+  setSidebar((sb) => ({ ...sb, collapsed: sb.collapsed.includes(key) ? sb.collapsed.filter((k) => k !== key) : [...sb.collapsed, key] }))
+}
+
+/**
+ * Moves a pane into a folder (folder id) or back to the project groups (null),
+ * before/after another pane when `ref` is given.
+ */
+export function movePane(paneId: string, folder: string | null, ref?: string, after = false): void {
+  setSidebar((sb) => {
+    const folders = sb.folders.map((f) => {
+      const rest = f.panes.filter((p) => p !== paneId)
+      return f.id === folder ? { ...f, panes: placeIn(rest, paneId, ref, after) } : { ...f, panes: rest }
+    })
+    let paneOrder = sb.paneOrder
+    if (folder === null) {
+      // Keep the natural order of everything not ordered yet, so a single move
+      // doesn't shuffle the rest.
+      const all = get().tabs.flatMap((t) => paneIds(t.root))
+      const known = [...paneOrder, ...all.filter((p) => !paneOrder.includes(p))]
+      paneOrder = placeIn(known, paneId, ref, after)
+    }
+    return { ...sb, folders, paneOrder }
+  })
+}
+
+/** Moves a group or folder (by key) before/after another one. */
+export function moveGroup(key: string, ref: string, after: boolean, natural: string[]): void {
+  setSidebar((sb) => {
+    const known = [...sb.order, ...natural.filter((k) => !sb.order.includes(k))]
+    return { ...sb, order: placeIn(known, key, ref, after) }
+  })
+}
+
+export type DropZone = 'center' | 'left' | 'right' | 'top' | 'bottom'
+
+/**
+ * Moves pane `src` next to pane `target` (an edge zone) or swaps the two
+ * (center). Works within a tab and across tabs; terminals keep running.
+ */
+export function movePaneTo(src: string, target: string, zone: DropZone): void {
+  if (src === target) return
+  set((s) => {
+    const from = tabOfPane(src, s)
+    const to = tabOfPane(target, s)
+    if (!from || !to) return {}
+    if (zone === 'center') {
+      return {
+        tabs: s.tabs.map((t) => {
+          if (t.id !== from.id && t.id !== to.id) return t
+          const root = swapPanes(t.root, src, target)
+          const ids = paneIds(root)
+          return { ...t, root, activePane: ids.includes(src) ? src : ids.includes(t.activePane) ? t.activePane : ids[0] }
+        }),
+        activeTab: to.id
+      }
+    }
+    const dir = zone === 'left' || zone === 'right' ? 'row' : 'column'
+    const before = zone === 'left' || zone === 'top'
+    const tabs = s.tabs
+      .map((t) => {
+        if (t.id !== from.id) return t
+        const root = remove(t.root, src)
+        return root ? { ...t, root, activePane: t.activePane === src ? paneIds(root)[0] : t.activePane } : null
+      })
+      .filter((t): t is TabState => !!t)
+      .map((t) => (t.id === to.id ? { ...t, root: split(t.root, target, src, dir, before), activePane: src } : t))
+    return { tabs, activeTab: to.id }
+  })
+}
+
+export function renameTab(tabId: string, label: string): void {
+  set((s) => ({ tabs: s.tabs.map((t) => (t.id === tabId ? { ...t, label: label.trim() || undefined } : t)) }))
+}
+
+/** Gives a project group (keyed by folder) its own name; empty restores the folder name. */
+export function renameGroup(key: string, name: string): void {
+  setSidebar((sb) => {
+    const names = { ...(sb.names || {}) }
+    if (name.trim()) names[key] = name.trim()
+    else delete names[key]
+    return { ...sb, names }
+  })
+}
+
+export function renamePane(paneId: string, label: string): void {
+  set((s) => ({ panes: { ...s.panes, [paneId]: { ...s.panes[paneId], label: label.trim() || undefined } } }))
+}
+
+export function setView(view: View): void {
+  set({ view, overlay: null })
+  if (view === 'terminal') {
+    const id = activePaneId()
+    if (id) focusTerminal(id)
+  }
+}
+
+export function openOverlay(overlay: Overlay): void {
+  set({ overlay })
+}
+
+export function closeOverlay(): void {
+  set({ overlay: null })
+  const id = activePaneId()
+  if (id && get().view === 'terminal') focusTerminal(id)
+}
+
+// ---------------------------------------------------------------------------
+// Settings & accounts
+
+/** Puts the theme, accent, scene and spacing settings onto the page. */
+export function applyAppearance(): void {
+  const { settings: s, systemDark } = useApp.getState()
+  const theme = effectiveTheme(s, systemDark)
+  applyUiTheme(theme, s.accent || undefined)
+  const root = document.documentElement
+  root.style.setProperty('--bg-op', `${Math.round(s.bgOpacity * 100)}%`)
+  root.style.setProperty('--term-pad', `${s.termPadding}px`)
+  root.style.setProperty('--dim-inactive', String(s.dimInactive))
+  root.classList.toggle('has-scene', sceneFor(s, theme) !== 'none')
+  root.classList.toggle('see-through', s.bgOpacity < 1)
+}
+
+export async function updateSettings(patch: Partial<Settings>): Promise<void> {
+  set((s) => ({ settings: { ...s.settings, ...patch } }))
+  applyAppearance()
+  const r = await uz.settings.set(patch)
+  setLang(r.lang)
+  set({ lang: r.lang, settings: r.settings })
+}
+
+export async function saveProfiles(list: Profile[]): Promise<void> {
+  set({ profiles: list })
+  await uz.profiles.save(list)
+  void refreshUsage(true)
+}
+
+export async function detectProfiles(): Promise<void> {
+  const list = await uz.profiles.detect()
+  set({ profiles: list })
+  void refreshUsage(true)
+}
+
+export async function refreshUsage(force = false): Promise<void> {
+  set({ usageLoading: true })
+  try {
+    const usage = await uz.usage.get(force)
+    set({ usage })
+  } finally {
+    set({ usageLoading: false })
+  }
+}
+
+export async function refreshVault(): Promise<void> {
+  const r = await uz.vault.list()
+  set({ vault: r.sessions, vaultReady: r.ready })
+}
+
+// ---------------------------------------------------------------------------
+// Live events from the daemon
+
+function updateBadge(): void {
+  void uz.app.badge(Object.keys(get().attention).length)
+}
+
+function isWatched(paneId: string): boolean {
+  const s = get()
+  return s.windowFocused && s.view === 'terminal' && activePaneId(s) === paneId
+}
+
+function agentFinished(paneId: string, meta: SessionMeta): void {
+  if (isWatched(paneId)) return
+  const s = get()
+  set({ attention: { ...s.attention, [paneId]: Date.now() } })
+  updateBadge()
+  void uz.app.bounce()
+  if (!s.settings.notifyAgentDone) return
+  const profile = paneProfile(paneId, s)
+  void uz.app.notify({
+    title: t('notify.done', { name: paneTitle(paneId, s) }),
+    body: t('notify.doneBody', { project: baseName(meta.agent?.cwd || meta.cwd, s.home), account: profile?.name || (meta.agent?.kind === 'codex' ? 'Codex' : 'Claude') }),
+    paneId
+  })
+}
+
+uz.pty.onMeta((id, meta) => {
+  const prev = get().metas[id]
+  set((s) => ({ metas: { ...s.metas, [id]: meta } }))
+  const paneId = paneBySession(id)
+  if (!paneId) return
+  if (prev?.agent?.status === 'busy' && meta.agent?.status === 'idle') agentFinished(paneId, meta)
+  else if (prev?.agent && !meta.agent && prev.agent.status === 'busy') agentFinished(paneId, meta)
+  if (meta.bellAt > (prev?.bellAt || 0) && !isWatched(paneId)) {
+    set((s) => ({ attention: { ...s.attention, [paneId]: Date.now() } }))
+    updateBadge()
+  }
+})
+
+uz.pty.onExit((id) => {
+  const paneId = paneBySession(id)
+  set((s) => {
+    const metas = { ...s.metas }
+    delete metas[id]
+    return { metas }
+  })
+  if (paneId) removePane(paneId)
+})
+
+uz.daemon.onDisconnected(() => set({ connected: false }))
+uz.daemon.onReconnected(async () => {
+  try {
+    const list = await uz.pty.list()
+    const metas: Record<string, SessionMeta> = {}
+    for (const m of list.live) metas[m.id] = m
+    const saved: Record<string, SessionMeta> = {}
+    for (const m of list.saved) saved[m.id] = m
+    set((s) => ({ metas, saved, connected: true, epoch: s.epoch + 1 }))
+  } catch {
+    set({ connected: true })
+  }
+})
+
+uz.app.onWindowFocus((focused) => {
+  set({ windowFocused: focused })
+  if (focused) {
+    const id = activePaneId()
+    if (id && get().attention[id]) {
+      set((s) => {
+        const attention = { ...s.attention }
+        delete attention[id]
+        return { attention }
+      })
+      updateBadge()
+    }
+  }
+})
+
+uz.app.onFocusPane((paneId) => focusPane(paneId))
+uz.app.onOpenFolder((path) => openTab({ cwd: path }))
+uz.vault.onUpdate(() => void refreshVault())

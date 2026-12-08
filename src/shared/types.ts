@@ -1,0 +1,325 @@
+// Types shared by the daemon, the main process and the renderer.
+
+export type AgentKind = 'claude' | 'codex'
+
+/** An AI agent CLI detected inside a terminal session's process tree. */
+export interface AgentInfo {
+  kind: AgentKind
+  pid: number
+  /** Conversation id that `--resume` / `codex resume` accepts. */
+  sessionId?: string
+  /** CLAUDE_CONFIG_DIR / CODEX_HOME the agent runs with: identifies the account. */
+  home?: string
+  /** Display name the agent gave the conversation. */
+  name?: string
+  /** 'busy' while the agent works, 'idle' when it waits for you. */
+  status?: 'busy' | 'idle' | 'unknown'
+  statusAt?: number
+  cwd?: string
+}
+
+/** Live (or last known) state of one terminal session held by the daemon. */
+export interface SessionMeta {
+  id: string
+  pid: number
+  createdAt: number
+  cols: number
+  rows: number
+  /** Current working directory of the shell. */
+  cwd: string
+  /** Title set by the shell or program (OSC 0/2). */
+  title: string
+  profileId?: string
+  /** Command typed into the shell when the session started. */
+  launch?: string
+  agent: AgentInfo | null
+  /** Last agent seen in this session: used to resume it after a restart. */
+  lastAgent: AgentInfo | null
+  /** Name of the foreground program when it is not the shell (e.g. "vim", "npm"). */
+  foreground?: string
+  cpu: number
+  /** Resident memory of the whole process tree, in KiB. */
+  rss: number
+  lastOutputAt: number
+  bellAt: number
+  alive: boolean
+  exitCode?: number
+  /** True when the session was recreated from a snapshot after a restart. */
+  restored?: boolean
+}
+
+export interface CreateSessionOptions {
+  id: string
+  cwd: string
+  cols: number
+  rows: number
+  profileId?: string
+  /** Extra environment for the shell. */
+  env?: Record<string, string>
+  /** Command typed into the shell once it is ready. */
+  launch?: string
+  /** Show the saved scrollback of this id above the new shell. */
+  restore?: boolean
+  /** Dim line printed under restored scrollback. */
+  banner?: string
+  shell?: string
+}
+
+export interface DaemonStatus {
+  pid: number
+  version: string
+  protocol: number
+  startedAt: number
+  sessions: number
+  rss: number
+  home: string
+}
+
+// ---------------------------------------------------------------------------
+// Accounts ("profiles")
+
+export type ProfileKind = 'claude' | 'codex' | 'shell' | 'custom'
+
+export interface Profile {
+  id: string
+  name: string
+  kind: ProfileKind
+  /** Accent color of the account, e.g. "#5B8CFF". */
+  color: string
+  /** CLAUDE_CONFIG_DIR or CODEX_HOME. Empty for shell/custom. */
+  home?: string
+  /** What is typed into the shell to start the agent: "claude", "work", "codex"… */
+  command: string
+  env?: Record<string, string>
+  /** oauth = subscription login (has plan limits), apikey = pay as you go. */
+  auth?: 'oauth' | 'apikey' | 'unknown'
+  hidden?: boolean
+  /** Created by auto-detection. */
+  detected?: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Usage
+
+export interface UsageWindow {
+  key: string // 'session' | 'weekly' | 'weekly_opus' | 'weekly_sonnet' | ...
+  percent: number
+  resetsAt?: string
+  /** Length of the window in minutes when known (codex). */
+  minutes?: number
+}
+
+export interface LocalTokens {
+  last5h: number
+  today: number
+  week: number
+  messages5h: number
+  messagesToday: number
+}
+
+export interface AccountUsage {
+  profileId: string
+  state: 'ok' | 'expired' | 'nologin' | 'apikey' | 'error' | 'loading' | 'unsupported'
+  error?: string
+  plan?: string
+  tier?: string
+  email?: string
+  displayName?: string
+  windows: UsageWindow[]
+  extraUsage?: boolean
+  local?: LocalTokens
+  fetchedAt?: number
+  stale?: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Vault (past conversations)
+
+export interface VaultSession {
+  /** Stable key: `${kind}:${sessionId}`. */
+  key: string
+  kind: AgentKind
+  sessionId: string
+  file: string
+  /** CLAUDE_CONFIG_DIR / CODEX_HOME the conversation belongs to. */
+  home: string
+  cwd: string
+  gitBranch?: string
+  title?: string
+  firstPrompt?: string
+  lastPrompt?: string
+  prompts: number
+  replies: number
+  startedAt: number
+  updatedAt: number
+  model?: string
+  tokens: number
+  size: number
+  /** Lower-cased text used by the search box. */
+  search: string
+}
+
+export interface TranscriptEntry {
+  role: 'user' | 'assistant' | 'tool' | 'system'
+  text: string
+  ts?: number
+  tool?: string
+}
+
+// ---------------------------------------------------------------------------
+// Workspace (tabs and splits), persisted by the main process.
+
+export type PaneNode =
+  | { type: 'pane'; id: string }
+  | { type: 'split'; id: string; dir: 'row' | 'column'; children: PaneNode[]; sizes: number[] }
+
+export interface PaneState {
+  id: string
+  /** Daemon session id. */
+  sessionId: string
+  profileId?: string
+  /** Name the user gave the pane. */
+  label?: string
+}
+
+export interface TabState {
+  id: string
+  root: PaneNode
+  activePane: string
+  label?: string
+}
+
+/** A sidebar folder the user made and fills by dragging sessions into it. */
+export interface SideFolder {
+  id: string
+  name: string
+  /** Pane ids, in display order. */
+  panes: string[]
+}
+
+/** How the sidebar is arranged; project groups are keyed "cwd:<path>", folders "f:<id>". */
+export interface SidebarLayout {
+  folders: SideFolder[]
+  /** Order of groups and folders. Keys not listed follow, in natural order. */
+  order: string[]
+  /** Collapsed groups and folders. */
+  collapsed: string[]
+  /** Order of panes inside project groups. */
+  paneOrder: string[]
+  /** Names the user gave to project groups, by key. */
+  names?: Record<string, string>
+}
+
+export interface Workspace {
+  version: 1
+  tabs: TabState[]
+  panes: Record<string, PaneState>
+  activeTab: string
+  sidebar?: SidebarLayout
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+
+export type Lang = 'auto' | 'tr' | 'en'
+
+/** Themes with a light background (the window material follows them). */
+export const LIGHT_THEME_IDS = ['daylight', 'uzmoon-paper', 'solarized-light']
+
+export type SceneId = 'theme' | 'none' | 'stars' | 'moon' | 'nebula' | 'aurora' | 'orbit' | 'comet' | 'grid' | 'image'
+
+export interface Settings {
+  lang: Lang
+  theme: string
+  /** 'fixed' uses `theme`; 'system' follows macOS light/dark with the two below. */
+  themeMode: 'fixed' | 'system'
+  themeLight: string
+  themeDark: string
+  /** Replaces the theme's accent color; empty keeps the theme's. */
+  accent: string
+  /** The picture behind the terminals; 'theme' uses the theme's own. */
+  scene: SceneId
+  /** The user's own picture, copied into UzTerm's folder. */
+  sceneImage: string
+  /** 0.1–1: how strongly the scene shows. */
+  sceneStrength: number
+  /** Blur for the user's picture, in px. */
+  sceneBlur: number
+  /** 0.4–1: how solid the background is; below 1 the window blur shows through. */
+  bgOpacity: number
+  fontWeight: number
+  fontWeightBold: number
+  letterSpacing: number
+  /** xterm's minimum contrast ratio; 1 is off. */
+  minContrast: number
+  boldBright: boolean
+  /** Space around the text in a terminal, in px. */
+  termPadding: number
+  /** 0–0.6: how much panes other than the active one fade. */
+  dimInactive: number
+  fontFamily: string
+  fontSize: number
+  lineHeight: number
+  cursorStyle: 'block' | 'bar' | 'underline'
+  cursorBlink: boolean
+  scrollback: number
+  optionIsMeta: boolean
+  copyOnSelect: boolean
+  confirmClose: boolean
+  notifyAgentDone: boolean
+  autoResumeAgents: boolean
+  sidebarWidth: number
+  sidebarHidden: boolean
+  shell: string
+  devFolders: string[]
+  onboarded: boolean
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  lang: 'auto',
+  theme: 'uzmoon',
+  themeMode: 'fixed',
+  themeLight: 'uzmoon-paper',
+  themeDark: 'uzmoon',
+  accent: '',
+  scene: 'theme',
+  sceneImage: '',
+  sceneStrength: 0.75,
+  sceneBlur: 0,
+  bgOpacity: 1,
+  fontWeight: 400,
+  fontWeightBold: 700,
+  letterSpacing: 0,
+  minContrast: 1,
+  boldBright: false,
+  termPadding: 12,
+  dimInactive: 0.2,
+  fontFamily: '"JetBrainsMono Nerd Font", "JetBrainsMono NF", "MesloLGS NF", "JetBrains Mono", "SF Mono", Menlo, monospace',
+  fontSize: 13,
+  lineHeight: 1.2,
+  cursorStyle: 'bar',
+  cursorBlink: true,
+  scrollback: 10000,
+  optionIsMeta: false,
+  copyOnSelect: false,
+  confirmClose: true,
+  notifyAgentDone: true,
+  autoResumeAgents: true,
+  sidebarWidth: 260,
+  sidebarHidden: false,
+  shell: '',
+  devFolders: [],
+  onboarded: false
+}
+
+export interface RecentProject {
+  path: string
+  name: string
+  lastUsed: number
+  sessions: number
+}
+
+export interface ShellCheck {
+  codexInstalled: boolean
+  claudeInstalled: boolean
+}

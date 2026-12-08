@@ -1,0 +1,467 @@
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, screen, shell } from 'electron'
+import fs from 'node:fs'
+import { homedir } from 'node:os'
+import { extname, join } from 'node:path'
+import { paths, expandTilde } from '../shared/paths'
+import type { AttachReply, ListReply } from '../shared/protocol'
+import { DEFAULT_SETTINGS, LIGHT_THEME_IDS, type AccountUsage, type CreateSessionOptions, type Profile, type RecentProject, type SessionMeta, type Settings, type Workspace } from '../shared/types'
+import { DaemonClient } from './daemon'
+import { JsonFile, readJson, writeJson } from './store'
+import { commandExists, createAccount, detectProfiles, mergeProfiles, type NewAccountInput } from './profiles'
+import { usageFor } from './usage'
+import { Vault } from './vault'
+import { transcript, transcriptMarkdown } from './vault/parse'
+import { buildMenu } from './menu'
+
+app.setName('UzTerm')
+// A separate UZTERM_HOME (development, demos) is a separate app instance with
+// its own browser data, so it can run next to the installed one.
+if (process.env.UZTERM_HOME) app.setPath('userData', join(paths.home, 'app-data'))
+if (!app.requestSingleInstanceLock()) app.exit(0)
+
+fs.mkdirSync(paths.home, { recursive: true, mode: 0o700 })
+
+const settings = new JsonFile<Settings>(paths.settings, DEFAULT_SETTINGS)
+settings.set({ ...DEFAULT_SETTINGS, ...settings.get() })
+const workspace = new JsonFile<Workspace | null>(paths.workspace, null, 300)
+const profiles = new JsonFile<Profile[]>(paths.profiles, [])
+
+interface Bounds {
+  x?: number
+  y?: number
+  width: number
+  height: number
+  maximized?: boolean
+}
+const boundsFile = join(paths.home, 'window.json')
+
+let win: BrowserWindow | null = null
+let quitting = false
+
+function lang(): 'tr' | 'en' {
+  const l = settings.get().lang
+  if (l === 'tr' || l === 'en') return l
+  return app.getLocale().toLowerCase().startsWith('tr') ? 'tr' : 'en'
+}
+
+function homes(): { claudeHomes: string[]; codexHomes: string[] } {
+  const list = profiles.get()
+  const claude = new Set<string>()
+  const codex = new Set<string>()
+  for (const p of list) {
+    if (p.kind === 'claude') claude.add(p.home || join(homedir(), '.claude'))
+    if (p.kind === 'codex') codex.add(p.home || join(homedir(), '.codex'))
+  }
+  return { claudeHomes: [...claude], codexHomes: [...codex] }
+}
+
+const daemon = new DaemonClient(app.getVersion(), homes)
+const vault = new Vault(homes)
+
+function send(channel: string, ...args: unknown[]): void {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, ...args)
+}
+
+daemon.on('data', (id: string, d: string) => send('pty:data', id, d))
+daemon.on('meta', (id: string, meta: SessionMeta) => send('pty:meta', id, meta))
+daemon.on('exit', (id: string, code: number) => send('pty:exit', id, code))
+daemon.on('reconnected', () => send('daemon:reconnected'))
+daemon.on('disconnected', () => send('daemon:disconnected'))
+vault.on('update', () => send('vault:update'))
+
+// ---------------------------------------------------------------------------
+// Projects in the user's dev folders (for the "new agent" picker)
+
+const PROJECT_MARKERS = ['.git', 'package.json', 'composer.json', 'Package.swift', 'Cargo.toml', 'go.mod', 'pyproject.toml', 'requirements.txt', 'Gemfile', 'build.gradle', 'pubspec.yaml', 'CLAUDE.md', 'AGENTS.md']
+
+function scanDevFolders(): RecentProject[] {
+  const roots = settings.get().devFolders.length ? settings.get().devFolders : [join(homedir(), 'Desktop', 'devs'), join(homedir(), 'Projects'), join(homedir(), 'Developer'), join(homedir(), 'code')]
+  const out: RecentProject[] = []
+  const isProject = (dir: string) => PROJECT_MARKERS.some((m) => fs.existsSync(join(dir, m)))
+  const walk = (dir: string, depth: number) => {
+    let ents: fs.Dirent[] = []
+    try {
+      ents = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const e of ents) {
+      if (!e.isDirectory() || e.name.startsWith('.') || e.name === 'node_modules' || out.length > 400) continue
+      const p = join(dir, e.name)
+      if (isProject(p)) {
+        let mtime = 0
+        try {
+          mtime = fs.statSync(p).mtimeMs
+        } catch {
+          /* ignore */
+        }
+        out.push({ path: p, name: e.name, lastUsed: mtime, sessions: 0 })
+      } else if (depth < 1) walk(p, depth + 1)
+    }
+  }
+  for (const r of roots) walk(expandTilde(r), 0)
+  return out
+}
+
+/** Conversations open right now in any terminal (Claude Code's own registry of live processes). */
+function runningClaudeSessions(): string[] {
+  const out: string[] = []
+  for (const home of homes().claudeHomes) {
+    let names: string[] = []
+    try {
+      names = fs.readdirSync(join(home, 'sessions'))
+    } catch {
+      continue
+    }
+    for (const n of names) {
+      const m = /^(\d+)\.json$/.exec(n)
+      if (!m) continue
+      try {
+        process.kill(+m[1], 0)
+      } catch {
+        continue
+      }
+      try {
+        const j = JSON.parse(fs.readFileSync(join(home, 'sessions', n), 'utf8'))
+        if (j.sessionId) out.push(j.sessionId)
+      } catch {
+        /* being written */
+      }
+    }
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------
+// Window
+
+/** The window material (sidebar vibrancy, menus, dialogs) follows the app theme, not the system. */
+function applyNativeTheme(): void {
+  const s = settings.get()
+  nativeTheme.themeSource = s.themeMode === 'system' ? 'system' : LIGHT_THEME_IDS.includes(s.theme) ? 'light' : 'dark'
+}
+
+function createWindow(): void {
+  applyNativeTheme()
+  const saved = readJson<Bounds>(boundsFile, { width: 1280, height: 820 })
+  const visible = screen.getAllDisplays().some((d) => {
+    const b = d.workArea
+    return saved.x !== undefined && saved.y !== undefined && saved.x >= b.x - 50 && saved.y >= b.y - 50 && saved.x < b.x + b.width && saved.y < b.y + b.height
+  })
+  const mac = process.platform === 'darwin'
+  win = new BrowserWindow({
+    width: saved.width,
+    height: saved.height,
+    x: visible ? saved.x : undefined,
+    y: visible ? saved.y : undefined,
+    minWidth: 720,
+    minHeight: 440,
+    show: false,
+    title: 'UzTerm',
+    titleBarStyle: mac ? 'hiddenInset' : 'hidden',
+    trafficLightPosition: { x: 16, y: 15 },
+    titleBarOverlay: mac ? undefined : { color: '#0b0b0f', symbolColor: '#e4e4e7', height: 40 },
+    vibrancy: mac ? 'sidebar' : undefined,
+    visualEffectState: 'active',
+    backgroundColor: mac ? '#00000000' : '#0b0b0f',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      sandbox: false,
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false
+    }
+  })
+  if (saved.maximized) win.maximize()
+
+  win.once('ready-to-show', () => win?.show())
+  const saveBounds = () => {
+    if (!win || win.isDestroyed() || win.isFullScreen()) return
+    const b = win.getNormalBounds()
+    writeJson(boundsFile, { ...b, maximized: win.isMaximized() })
+  }
+  win.on('resized', saveBounds)
+  win.on('moved', saveBounds)
+  win.on('close', saveBounds)
+  win.on('closed', () => {
+    win = null
+  })
+  win.on('focus', () => send('window:focus', true))
+  win.on('blur', () => send('window:focus', false))
+
+  // Links open in the browser, never inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url !== win?.webContents.getURL()) e.preventDefault()
+  })
+
+  if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL)
+  else void win.loadFile(join(__dirname, '../renderer/index.html'))
+}
+
+function menu(): void {
+  buildMenu(lang(), () => win, () => void quitAndStop())
+}
+
+async function quitAndStop(): Promise<void> {
+  const l = lang()
+  const r = await dialog.showMessageBox({
+    type: 'question',
+    buttons: l === 'tr' ? ['Durdur ve Çık', 'Vazgeç'] : ['Stop and Quit', 'Cancel'],
+    defaultId: 0,
+    cancelId: 1,
+    message: l === 'tr' ? 'Tüm oturumlar durdurulsun mu?' : 'Stop all sessions?',
+    detail:
+      l === 'tr'
+        ? 'Terminaller ve içindeki ajanlar kapanır. Ekranları kaydedilir; UzTerm bir sonraki açılışta her sekmeyi kendi klasöründe geri getirir ve ajanları kaldıkları yerden devam ettirir.'
+        : 'Terminals and the agents in them are stopped. Their screens are saved: next time UzTerm reopens every tab in its folder and resumes the agents where they left off.'
+  })
+  if (r.response !== 0) return
+  await daemon.shutdown(true)
+  quitting = true
+  app.quit()
+}
+
+// ---------------------------------------------------------------------------
+// IPC
+
+function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => R | Promise<R>): void {
+  ipcMain.handle(channel, (_e, ...args) => fn(...(args as A)))
+}
+
+const keepNotifications = new Set<Notification>()
+
+function registerIpc(): void {
+  handle('boot', async () => {
+    let status = daemon.status
+    try {
+      await daemon.connect()
+      status = daemon.status
+    } catch {
+      /* the renderer shows an error */
+    }
+    return {
+      settings: settings.get(),
+      profiles: profiles.get(),
+      workspace: workspace.get(),
+      lang: lang(),
+      home: homedir(),
+      version: app.getVersion(),
+      platform: process.platform,
+      daemon: status || null
+    }
+  })
+
+  handle('pty:create', (opts: CreateSessionOptions) => daemon.request<SessionMeta>({ t: 'create', opts }))
+  handle('pty:attach', async (id: string) => {
+    try {
+      return await daemon.request<AttachReply>({ t: 'attach', id })
+    } catch (e) {
+      if (/no such session/.test(String((e as Error)?.message))) return null
+      throw e
+    }
+  })
+  handle('pty:list', () => daemon.request<ListReply>({ t: 'list' }))
+  handle('pty:kill', (id: string) => daemon.request<boolean>({ t: 'kill', id }))
+  handle('pty:signal', (id: string, action: 'renice' | 'interrupt') => daemon.request<boolean>({ t: 'signal', id, action }))
+  ipcMain.on('pty:input', (_e, id: string, d: string) => daemon.send({ t: 'input', id, d }))
+  ipcMain.on('pty:resize', (_e, id: string, cols: number, rows: number) => daemon.send({ t: 'resize', id, cols, rows }))
+  ipcMain.on('pty:detach', (_e, id: string) => daemon.send({ t: 'detach', id }))
+  ipcMain.on('pty:forget', (_e, id: string) => daemon.send({ t: 'forget', id }))
+
+  handle('daemon:status', () => daemon.request({ t: 'status' }))
+  handle('daemon:restart', () => daemon.restart())
+
+  ipcMain.on('ws:save', (_e, ws: Workspace) => workspace.set(ws))
+
+  handle('settings:set', (patch: Partial<Settings>) => {
+    const before = lang()
+    settings.set({ ...settings.get(), ...patch })
+    if (lang() !== before) menu()
+    if (patch.theme || patch.themeMode) applyNativeTheme()
+    return { settings: settings.get(), lang: lang() }
+  })
+
+  handle('profiles:save', (list: Profile[]) => {
+    profiles.set(list)
+    daemon.pushConfig()
+    vault.refresh()
+    return list
+  })
+  handle('profiles:detect', async () => {
+    const list = mergeProfiles(profiles.get(), await detectProfiles())
+    profiles.set(list)
+    daemon.pushConfig()
+    vault.refresh()
+    return list
+  })
+  handle('profiles:create', (input: NewAccountInput) => {
+    const r = createAccount(input, profiles.get())
+    const list = [...profiles.get().filter((p) => p.kind !== 'shell'), r.profile, ...profiles.get().filter((p) => p.kind === 'shell')]
+    profiles.set(list)
+    daemon.pushConfig()
+    return { ...r, profiles: list }
+  })
+
+  handle('usage:get', async (force?: boolean) => {
+    const list = profiles.get().filter((p) => !p.hidden && (p.kind === 'claude' || p.kind === 'codex'))
+    const res = await Promise.all(
+      list.map(async (p): Promise<AccountUsage> => {
+        const u = await usageFor(p, !!force)
+        return { ...u, local: vault.localTokens(p.home || join(homedir(), p.kind === 'claude' ? '.claude' : '.codex')) }
+      })
+    )
+    return res
+  })
+
+  handle('vault:list', () => ({ ready: vault.ready, sessions: vault.sessions }))
+  handle('vault:running', () => runningClaudeSessions())
+  handle('vault:refresh', () => vault.refresh())
+  handle('vault:transcript', (file: string, kind: 'claude' | 'codex') => transcript(file, kind))
+  handle('vault:export', async (file: string, kind: 'claude' | 'codex', title: string) => {
+    const entries = await transcript(file, kind, 100000)
+    const r = await dialog.showSaveDialog(win!, {
+      defaultPath: join(homedir(), 'Desktop', `${title.replace(/[/\\?%*:|"<>]/g, '-').slice(0, 60) || 'session'}.md`),
+      filters: [{ name: 'Markdown', extensions: ['md'] }]
+    })
+    if (r.canceled || !r.filePath) return null
+    fs.writeFileSync(r.filePath, transcriptMarkdown(title, entries))
+    return r.filePath
+  })
+
+  handle('app:projects', () => {
+    const seen = new Set<string>()
+    const out: RecentProject[] = []
+    for (const p of [...vault.recentProjects(), ...scanDevFolders()]) {
+      if (seen.has(p.path) || !fs.existsSync(p.path)) continue
+      seen.add(p.path)
+      out.push(p)
+    }
+    return out
+  })
+  handle('app:pickFolder', async (start?: string) => {
+    const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'], defaultPath: start || homedir() })
+    return r.canceled ? null : r.filePaths[0]
+  })
+  // Background pictures are copied into UzTerm's own folder, so moving or
+  // deleting the original never breaks the theme.
+  handle('app:pickImage', async () => {
+    const r = await dialog.showOpenDialog(win!, { properties: ['openFile'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'avif'] }] })
+    if (r.canceled || !r.filePaths[0]) return null
+    const src = r.filePaths[0]
+    const dir = join(paths.home, 'backgrounds')
+    fs.mkdirSync(dir, { recursive: true })
+    const dest = join(dir, `${Date.now()}${extname(src).toLowerCase()}`)
+    fs.copyFileSync(src, dest)
+    // Keep only the newest few.
+    const old = fs.readdirSync(dir).sort().slice(0, -5)
+    for (const f of old) fs.rmSync(join(dir, f), { force: true })
+    return dest
+  })
+  handle('app:readImage', (p: string) => {
+    const dir = join(paths.home, 'backgrounds')
+    if (!p.startsWith(dir + '/')) return null
+    try {
+      return new Uint8Array(fs.readFileSync(p))
+    } catch {
+      return null
+    }
+  })
+  handle('app:exists', (p: string) => {
+    try {
+      return fs.statSync(expandTilde(p)).isDirectory()
+    } catch {
+      return false
+    }
+  })
+  handle('app:openExternal', (url: string) => {
+    if (/^(https?|mailto):/.test(url)) return shell.openExternal(url)
+    return undefined
+  })
+  handle('app:reveal', (p: string) => shell.showItemInFolder(p))
+  handle('app:openPath', (p: string) => shell.openPath(p))
+  handle('app:notify', (o: { title: string; body: string; paneId?: string }) => {
+    if (!Notification.isSupported()) return
+    const n = new Notification({ title: o.title, body: o.body, silent: false })
+    keepNotifications.add(n)
+    n.on('click', () => {
+      if (!win) createWindow()
+      win?.show()
+      win?.focus()
+      if (o.paneId) send('focus-pane', o.paneId)
+      keepNotifications.delete(n)
+    })
+    n.on('close', () => keepNotifications.delete(n))
+    n.show()
+  })
+  handle('app:badge', (n: number) => {
+    if (process.platform === 'darwin') app.dock?.setBadge(n > 0 ? String(n) : '')
+    else app.setBadgeCount(n)
+  })
+  handle('app:bounce', () => {
+    if (process.platform === 'darwin' && win && !win.isFocused()) app.dock?.bounce('informational')
+  })
+  handle('app:clipboardImageOnly', async () => {
+    if (await clipboard.readText()) return false
+    return (await clipboard.has('image/png')) || (await clipboard.has('image/tiff'))
+  })
+  handle('app:copy', (text: string) => clipboard.writeText(text))
+  handle('app:tools', async () => ({ claude: await commandExists('claude'), codex: await commandExists('codex') }))
+  handle('app:quitStop', () => quitAndStop())
+  handle('app:paths', () => ({ home: paths.home, log: paths.daemonLog }))
+  handle('app:dark', () => nativeTheme.shouldUseDarkColors)
+}
+
+// ---------------------------------------------------------------------------
+
+app.on('second-instance', () => {
+  if (!win) createWindow()
+  if (win?.isMinimized()) win.restore()
+  win?.show()
+  win?.focus()
+})
+
+app.on('open-file', (e, path) => {
+  e.preventDefault()
+  try {
+    if (fs.statSync(path).isDirectory()) send('open-folder', path)
+  } catch {
+    /* not a folder */
+  }
+})
+
+app.whenReady().then(async () => {
+  if (!profiles.get().length) profiles.set(mergeProfiles([], await detectProfiles()))
+  else profiles.set(mergeProfiles(profiles.get(), []))
+  profiles.flush()
+  registerIpc()
+  menu()
+  createWindow()
+  void daemon.connect().catch(() => undefined)
+  vault.refresh()
+  setInterval(() => vault.refresh(), 45000)
+  app.on('activate', () => {
+    if (!win) createWindow()
+    else win.show()
+  })
+})
+
+app.on('window-all-closed', () => {
+  // Sessions live in the daemon, so closing the window loses nothing.
+  if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('before-quit', () => {
+  quitting = true
+  settings.flush()
+  workspace.flush()
+  profiles.flush()
+})
+
+app.on('will-quit', () => {
+  if (quitting) daemon.disconnect()
+})
+

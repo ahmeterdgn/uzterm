@@ -1,0 +1,36 @@
+appId: io.github.ahmeterdgn.uzterm
+productName: UzTerm
+copyright: Copyright © 2026 Uzmoon
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+  - "!**/*.map"
+asarUnpack:
+  - node_modules/node-pty/**
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.icns
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  identity: null
+  hardenedRuntime: false
+  extendInfo:
+    NSHumanReadableCopyright: "Uzmoon · uzmoon.com"
+    LSApplicationCategoryType: public.app-category.developer-tools
+dmg:
+  title: UzTerm ${version}
+  artifactName: UzTerm-${arch}.${ext}
+linux:
+  target: [AppImage, deb]
+  category: Development
+  icon: build/icon.png
+win:
+  target: [nsis]
+  icon: build/icon.png
+npmRebuild: false
+afterPack: scripts/adhoc-sign.cjs
+publish: null
