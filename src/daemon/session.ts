@@ -116,7 +116,8 @@ export class Session {
       if (banner) this.term.write(`\x1b[2m${banner}\x1b[0m\r\n`)
     }
 
-    const shell = opts.shell || defaultShell()
+    // A shell chosen on another machine (zsh synced to a Linux box) may not exist here.
+    const shell = opts.shell && (process.platform === 'win32' || !opts.shell.startsWith('/') || fs.existsSync(opts.shell)) ? opts.shell : defaultShell()
     const env = {
       ...cleanEnv(process.env),
       ...(opts.env || {}),

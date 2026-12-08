@@ -9,6 +9,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn, execFileSync } from 'node:child_process'
 
+// zsh on the Mac; Linux runners have bash.
+const SH = fs.existsSync('/bin/zsh') ? '/bin/zsh' : '/bin/bash'
+
 const root = path.resolve(import.meta.dirname, '..')
 const daemonJs = path.join(root, 'out/main/daemon.js')
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'uzterm-test-'))
@@ -110,7 +113,7 @@ test('creates a session, streams output and takes input', async () => {
   const c = new Client(await connect())
   c.send({ t: 'hello', v: 1, client: 'test' })
   c.send({ t: 'config', claudeHomes: [fakeClaudeHome], codexHomes: [] })
-  const meta = await c.req({ t: 'create', opts: { id: 'A', cwd: home, cols: 100, rows: 30, launch: 'echo UZ_$((40+2))', shell: '/bin/zsh' } })
+  const meta = await c.req({ t: 'create', opts: { id: 'A', cwd: home, cols: 100, rows: 30, launch: 'echo UZ_$((40+2))', shell: SH } })
   assert.equal(meta.id, 'A')
   assert.ok(meta.pid > 0)
   const att = await c.req({ t: 'attach', id: 'A' })
@@ -138,7 +141,7 @@ test('detects an agent and its conversation id from the pid registry', async () 
   const c = new Client(await connect())
   c.send({ t: 'hello', v: 1, client: 'test' })
   c.send({ t: 'config', claudeHomes: [fakeClaudeHome], codexHomes: [] })
-  await c.req({ t: 'create', opts: { id: 'B', cwd: home, cols: 80, rows: 24, launch: `${path.join(bin, 'claude')} 60`, shell: '/bin/zsh' } })
+  await c.req({ t: 'create', opts: { id: 'B', cwd: home, cols: 80, rows: 24, launch: `${path.join(bin, 'claude')} 60`, shell: SH } })
   const shellPid = (await c.req({ t: 'list' })).live.find((m) => m.id === 'B').pid
   const agentPid = await c.waitFor(() => {
     try {
@@ -176,7 +179,7 @@ test('saves sessions on shutdown and restores them with scrollback', async () =>
   const list = await c.req({ t: 'list' })
   assert.equal(list.live.length, 0)
   assert.deepEqual(list.saved.map((m) => m.id).sort(), ['A', 'B'])
-  await c.req({ t: 'create', opts: { id: 'A', cwd: a.cwd, cols: 100, rows: 30, restore: true, banner: '-- restored --', shell: '/bin/zsh' } })
+  await c.req({ t: 'create', opts: { id: 'A', cwd: a.cwd, cols: 100, rows: 30, restore: true, banner: '-- restored --', shell: SH } })
   const att = await c.req({ t: 'attach', id: 'A' })
   assert.ok(att.snapshot.includes('UZ_42'), 'old output is back')
   assert.ok(att.snapshot.includes('-- restored --'), 'banner shown')
