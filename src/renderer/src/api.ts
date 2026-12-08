@@ -112,6 +112,9 @@ export interface Uz {
     downloadLatest(repo: 'uzport' | 'uzdisc'): Promise<void>
     reveal(p: string): Promise<void>
     openPath(p: string): Promise<string>
+    /** For each path, the absolute path if it exists, else null. */
+    fileLinks(list: string[], cwd?: string): Promise<(string | null)[]>
+    openFile(p: string): Promise<boolean>
     notify(o: { title: string; body: string; paneId?: string; silent?: boolean }): Promise<void>
     badge(n: number): Promise<void>
     bounce(): Promise<void>

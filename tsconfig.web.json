@@ -15,5 +15,5 @@
     "noEmit": true,
     "paths": { "@shared/*": ["./src/shared/*"] }
   },
-  "include": ["src/renderer/src/**/*", "src/shared/types.ts", "src/shared/protocol.ts", "src/shared/lines.ts", "src/shared/keys.ts", "src/shared/pricing.ts"]
+  "include": ["src/renderer/src/**/*", "src/shared/types.ts", "src/shared/protocol.ts", "src/shared/lines.ts", "src/shared/keys.ts", "src/shared/filepaths.ts", "src/shared/pricing.ts"]
 }

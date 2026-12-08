@@ -384,3 +384,17 @@ test('agents are recognized from Windows command lines', async () => {
   assert.equal(programName('"C:\\Program Files\\Git\\bin\\git.exe" status'), 'git')
   assert.equal(agentKindOf('/Users/me/.local/share/claude/versions/2.1.339 --resume x'), 'claude')
 })
+
+test('file paths in terminal text, without web addresses', async () => {
+  const { findPaths } = await import('../src/shared/filepaths.ts')
+  const p = (t) => findPaths(t).map((m) => m.path)
+  assert.deepEqual(p('Read(/private/tmp/shots/v10_panel.png)'), ['/private/tmp/shots/v10_panel.png'])
+  assert.deepEqual(p('$ cd /Users/me/dev/app; ./deploy/deploy.sh > /tmp/x.log 2>&1'), ['/Users/me/dev/app', './deploy/deploy.sh', '/tmp/x.log'])
+  assert.deepEqual(p('see src/main/index.ts:248:5, and ~/notes.md.'), ['src/main/index.ts', '~/notes.md'])
+  assert.deepEqual(p('open https://github.com/ahmeterdgn/uzterm or github.com/a/b'), [])
+  assert.deepEqual(p('and/or input/output'), [])
+  assert.deepEqual(p('C:\\Users\\me\\a.png'), ['C:\\Users\\me\\a.png'])
+  assert.deepEqual(p('Görsel: /tmp/ekran görüntüsü.png'), ['/tmp/ekran'])
+  const m = findPaths('x /a/b.txt:12 y')[0]
+  assert.equal('x /a/b.txt:12 y'.slice(m.start, m.end), '/a/b.txt:12')
+})

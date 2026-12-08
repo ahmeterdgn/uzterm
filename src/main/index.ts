@@ -1,7 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, nativeTheme, net, Notification, screen, shell, systemPreferences } from 'electron'
 import fs from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { extname, join } from 'node:path'
+import { extname, isAbsolute, join, resolve as resolvePath } from 'node:path'
 import { handoff, type HandoffKind } from './handoff'
 import { spendOf } from './spend'
 import { Telegram } from './telegram'
@@ -496,6 +496,43 @@ function registerIpc(): void {
   })
   handle('app:reveal', (p: string) => shell.showItemInFolder(p))
   handle('app:openPath', (p: string) => shell.openPath(p))
+  // File paths printed in a terminal: which of them exist (relative ones from the pane's folder).
+  handle('app:fileLinks', (list: string[], cwd?: string) =>
+    (Array.isArray(list) ? list.slice(0, 40) : []).map((raw) => {
+      if (typeof raw !== 'string' || !raw) return null
+      let p = expandTilde(raw)
+      if (!isAbsolute(p)) {
+        if (!cwd || !isAbsolute(cwd)) return null
+        p = resolvePath(cwd, p)
+      }
+      try {
+        fs.statSync(p)
+        return p
+      } catch {
+        return null
+      }
+    })
+  )
+  // Opens a file from the terminal in its app, a folder in the file manager.
+  // Programs and scripts are only shown in their folder: a click must never run something.
+  handle('app:openFile', async (p: string) => {
+    let st: fs.Stats
+    try {
+      st = fs.statSync(p)
+    } catch {
+      return false
+    }
+    const risky = /\.(app|command|tool|terminal|sh|zsh|bash|fish|py|rb|pl|js|mjs|scpt|workflow|pkg|mpkg|jar|exe|bat|cmd|ps1|msi|lnk|vbs|desktop|appimage|run|bin)$/i
+    if (!st.isDirectory() && (risky.test(p) || (process.platform !== 'win32' && st.mode & 0o111))) {
+      shell.showItemInFolder(p)
+      return true
+    }
+    if (st.isDirectory() && /\.app$/i.test(p)) {
+      shell.showItemInFolder(p)
+      return true
+    }
+    return (await shell.openPath(p)) === ''
+  })
   handle('app:notify', (o: { title: string; body: string; paneId?: string; silent?: boolean }) => {
     if (!Notification.isSupported()) return
     const n = new Notification({ title: o.title, body: o.body, silent: !!o.silent })

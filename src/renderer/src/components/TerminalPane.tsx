@@ -9,7 +9,7 @@ import '@xterm/xterm/css/xterm.css'
 import { escapePath } from '@shared/lines'
 import type { AttachReply } from '@shared/protocol'
 import { uz } from '../api'
-import { createOptions, focusPane, sessionCreated, useApp } from '../store/app'
+import { createOptions, focusPane, paneMeta, sessionCreated, useApp } from '../store/app'
 import { subscribe, terms, type TermHandle, typingElsewhere } from '../lib/terms'
 import { effectiveTheme, sceneFor, termTheme } from '../lib/themes'
 import type { Settings } from '@shared/types'
@@ -23,6 +23,7 @@ function paneTheme(s: Settings, systemDark: boolean) {
 }
 import { t, useLang } from '../lib/i18n'
 import { isAppShortcut } from '../lib/keys'
+import { fileLinkProvider } from '../lib/fileLinks'
 import { FindBar } from './FindBar'
 
 const IS_MAC = /Mac/.test(navigator.platform)
@@ -93,6 +94,12 @@ export function TerminalPane({ paneId, visible, active }: Props) {
     term.loadAddon(
       new WebLinksAddon((e, uri) => {
         if (e.metaKey || e.ctrlKey) void uz.app.openExternal(uri)
+      })
+    )
+    term.registerLinkProvider(
+      fileLinkProvider(term, () => {
+        const meta = paneMeta(paneId)
+        return meta?.agent?.cwd || meta?.cwd
       })
     )
     term.open(host.current!)
