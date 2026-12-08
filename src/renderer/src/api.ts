@@ -92,7 +92,7 @@ export interface Uz {
     downloadLatest(repo: 'uzport' | 'uzdisc'): Promise<void>
     reveal(p: string): Promise<void>
     openPath(p: string): Promise<string>
-    notify(o: { title: string; body: string; paneId?: string }): Promise<void>
+    notify(o: { title: string; body: string; paneId?: string; silent?: boolean }): Promise<void>
     badge(n: number): Promise<void>
     bounce(): Promise<void>
     clipboardImageOnly(): Promise<boolean>

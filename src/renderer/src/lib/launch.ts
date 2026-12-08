@@ -39,10 +39,11 @@ export function newAgentLaunch(p: Profile, mode: 'new' | 'continue', prompt?: st
   return { launch: cmd, env: p.env, profileId: p.id }
 }
 
-export function resumeLaunch(profiles: Profile[], kind: AgentKind, sessionId: string, agentHome: string | undefined, home: string, fork = false): LaunchSpec {
+export function resumeLaunch(profiles: Profile[], kind: AgentKind, sessionId: string, agentHome: string | undefined, home: string, fork = false, prompt?: string): LaunchSpec {
   const p = profileForHome(profiles, kind, agentHome, home)
   const base = p?.command || kind
-  const launch = kind === 'claude' ? `${base} --resume ${sessionId}${fork ? ' --fork-session' : ''}` : `${base} resume ${sessionId}`
+  let launch = kind === 'claude' ? `${base} --resume ${sessionId}${fork ? ' --fork-session' : ''}` : `${base} resume ${sessionId}`
+  if (prompt?.trim()) launch += ' ' + shellQuote(prompt.trim())
   return { launch, env: envFor(p, kind, agentHome, home), profileId: p?.id }
 }
 

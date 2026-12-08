@@ -1,12 +1,12 @@
 import { create } from 'zustand'
-import type { AccountUsage, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, UpdateState, VaultSession, Workspace, SidebarLayout, SideFolder, PaneNode } from '@shared/types'
+import type { AccountUsage, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, UpdateState, VaultSession, Workspace, SidebarLayout, SideFolder, SavedPane, PaneNode } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import { uz } from '../api'
 import { setLang, t, type UiLang } from '../lib/i18n'
 import { applyUiTheme, effectiveTheme, sceneFor } from '../lib/themes'
 import { grid, paneIds, remove, split, uid, swap as swapPanes } from '../lib/layout'
 import { baseName, clock } from '../lib/format'
-import { defaultHome, profileForHome, profileHome, resumeAgent, resumeLaunch, type LaunchSpec } from '../lib/launch'
+import { defaultHome, load, profileForHome, profileHome, resumeAgent, resumeLaunch, type LaunchSpec } from '../lib/launch'
 import { focusTerminal } from '../lib/terms'
 
 export type View = 'terminal' | 'vault' | 'usage' | 'accounts' | 'settings'
@@ -19,7 +19,7 @@ export type Overlay =
   | { type: 'addAccount' }
   | { type: 'welcome' }
   | { type: 'about' }
-  | { type: 'switchAccount'; paneId: string }
+  | { type: 'switchAccount'; paneId: string; mode?: 'switch' | 'fork' }
 
 export type Where = 'tab' | 'right' | 'down'
 
@@ -420,6 +420,7 @@ export function closePane(paneId: string | undefined = activePaneId(), force = f
     set({ overlay: { type: 'confirm', title: t('confirm.close.title'), body: busy, yes: t('confirm.yes'), onYes: () => closePane(paneId, true) } })
     return
   }
+  rememberPane(paneId)
   void uz.pty.kill(pane.sessionId).catch(() => undefined)
   removePane(paneId)
 }
@@ -440,7 +441,7 @@ const ipcError = (e: unknown): string => String((e as Error)?.message || e).repl
  * resumed there in the same pane and folder. Resolves to an error message
  * when nothing was changed.
  */
-export async function switchAccount(paneId: string, profileId: string): Promise<string | null> {
+export async function switchAccount(paneId: string, profileId: string, prompt?: string): Promise<string | null> {
   const s = get()
   const pane = s.panes[paneId]
   const meta = paneMeta(paneId, s)
@@ -459,10 +460,13 @@ export async function switchAccount(paneId: string, profileId: string): Promise<
     return ipcError(e)
   }
   // ...then stop it and copy again, so the other account gets every message.
+  // Its exit must not close the pane.
+  replacing.add(pane.sessionId)
+  setTimeout(() => replacing.delete(pane.sessionId), 15000)
   await uz.pty.kill(pane.sessionId).catch(() => undefined)
   await new Promise((r) => setTimeout(r, 400))
   await uz.agent.handoff(kind, sessionId, from, toHome).catch(() => undefined)
-  const spec: PaneSpec = { cwd, ...resumeLaunch(get().profiles, kind, sessionId, toHome, s.home) }
+  const spec: PaneSpec = { cwd, ...resumeLaunch(get().profiles, kind, sessionId, toHome, s.home, false, prompt) }
   set((st) => ({
     panes: st.panes[paneId] ? { ...st.panes, [paneId]: { ...st.panes[paneId], sessionId: uid(), profileId: to.id } } : st.panes,
     specs: { ...st.specs, [paneId]: spec }
@@ -470,6 +474,173 @@ export async function switchAccount(paneId: string, profileId: string): Promise<
   focusPane(paneId)
   return null
 }
+
+/** Sessions being replaced in their pane (account switch): their exit keeps the pane. */
+const replacing = new Set<string>()
+
+/**
+ * Starts a copy of the pane's Claude Code conversation next to it, on the
+ * same or another account; the original keeps going. Resolves to an error
+ * message when nothing was started.
+ */
+export async function forkConversation(paneId: string, profileId?: string): Promise<string | null> {
+  const s = get()
+  const meta = paneMeta(paneId, s)
+  const agent = meta?.agent
+  if (!agent?.sessionId) return t('switch.noAgent')
+  if (agent.kind !== 'claude') return t('fork.claudeOnly')
+  const from = agent.home || defaultHome('claude', s.home)
+  const to = profileId ? profileById(profileId, s) : paneProfile(paneId, s)
+  const toHome = to ? profileHome(to, s.home) : from
+  if (toHome !== from) {
+    try {
+      await uz.agent.handoff('claude', agent.sessionId, from, toHome)
+    } catch (e) {
+      return ipcError(e)
+    }
+  }
+  const cwd = agent.cwd || meta?.cwd || s.home
+  const id = splitPane('right', { cwd, ...resumeLaunch(get().profiles, 'claude', agent.sessionId, toHome, s.home, true) }, paneId)
+  const folder = get().sidebar.folders.find((f) => f.panes.includes(paneId))
+  if (id && folder) movePane(id, folder.id, paneId, true)
+  return null
+}
+
+// ---------------------------------------------------------------------------
+// Folders remember their closed sessions and start them again
+
+/** The last conversation seen in each pane: it may have ended before the pane closes. */
+const lastAgent = new Map<string, NonNullable<SavedPane['agent']> & { cwd?: string }>()
+
+/** Keeps a closing pane in its folder, to start again with it. */
+function rememberPane(paneId: string): void {
+  const s = get()
+  const folder = s.sidebar.folders.find((f) => f.panes.includes(paneId))
+  if (!folder) return
+  const a = paneMeta(paneId, s)?.agent
+  const agent = a?.sessionId ? { kind: a.kind, sessionId: a.sessionId, home: a.home, cwd: a.cwd } : lastAgent.get(paneId)
+  const entry: SavedPane = {
+    id: paneId,
+    cwd: agent?.cwd || paneCwd(paneId, s),
+    title: paneTitle(paneId, s),
+    label: s.panes[paneId]?.label,
+    profileId: paneProfile(paneId, s)?.id,
+    agent: agent && { kind: agent.kind, sessionId: agent.sessionId, home: agent.home },
+    closedAt: Date.now()
+  }
+  setSidebar((sb) => ({
+    ...sb,
+    folders: sb.folders.map((f) => (f.id === folder.id ? { ...f, saved: [...(f.saved || []).filter((x) => x.id !== paneId), entry].slice(-16) } : f))
+  }))
+}
+
+function savedSpec(p: SavedPane): PaneSpec {
+  const s = get()
+  if (p.agent) return { cwd: p.cwd, ...resumeLaunch(s.profiles, p.agent.kind, p.agent.sessionId, p.agent.home, s.home) }
+  return { cwd: p.cwd, profileId: p.profileId }
+}
+
+export function forgetSaved(folderId: string, savedId: string): void {
+  setSidebar((sb) => ({ ...sb, folders: sb.folders.map((f) => (f.id === folderId ? { ...f, saved: (f.saved || []).filter((x) => x.id !== savedId) } : f)) }))
+}
+
+/** Starts one closed session of a folder again, in a new tab, back in the folder. */
+export function startSaved(folderId: string, savedId: string): void {
+  const p = get().sidebar.folders.find((f) => f.id === folderId)?.saved?.find((x) => x.id === savedId)
+  if (!p) return
+  const id = openTab(savedSpec(p), p.label)
+  forgetSaved(folderId, savedId)
+  movePane(id, folderId)
+}
+
+/**
+ * One click for a whole folder (and the folders inside it): closed sessions
+ * start again, conversations resume, and everything opens side by side in
+ * one tab named after the folder.
+ */
+export function startFolder(folderId: string): void {
+  const s = get()
+  const all = s.sidebar.folders
+  const ids = all.filter((f) => folderWithin(all, f.id, folderId)).map((f) => f.id)
+  const running: string[] = []
+  const started: { paneId: string; folder: string }[] = []
+  for (const fid of ids) {
+    const f = all.find((x) => x.id === fid)!
+    running.push(...f.panes.filter((p) => s.panes[p]))
+    for (const p of f.saved || []) started.push({ paneId: makePane(savedSpec(p), p.label).paneId, folder: fid })
+  }
+  const name = all.find((f) => f.id === folderId)?.name
+  const everything = [...running, ...started.map((x) => x.paneId)]
+  if (!everything.length) return
+  if (everything.length === 1 && started.length === 1) {
+    const paneId = started[0].paneId
+    const tab: TabState = { id: uid(), root: { type: 'pane', id: paneId }, activePane: paneId, label: name }
+    set((st) => ({ tabs: [...st.tabs, tab], activeTab: tab.id, view: 'terminal' }))
+  } else if (everything.length === 1) focusPane(everything[0])
+  else gatherPanes(everything, name)
+  setSidebar((sb) => ({
+    ...sb,
+    folders: sb.folders.map((f) => {
+      if (!ids.includes(f.id)) return f
+      const mine = started.filter((x) => x.folder === f.id).map((x) => x.paneId)
+      return { ...f, saved: [], panes: [...f.panes, ...mine] }
+    }),
+    collapsed: sb.collapsed.filter((k) => !ids.map(folderKey).includes(k))
+  }))
+}
+
+// ---------------------------------------------------------------------------
+// Moving to another account by itself
+
+const lastAuto = new Map<string, number>()
+let lastForcedUsage = 0
+
+/**
+ * With auto switch on: a conversation that stops (not while it works or asks
+ * something) on an account past the set usage moves to the account with the
+ * most room left, if one has clearly more. Claude Code only: Codex doesn't
+ * say when it has stopped.
+ */
+function autoSwitchCheck(): void {
+  const s = get()
+  if (!s.settings.autoSwitch) return
+  const at = s.settings.autoSwitchAt
+  for (const paneId of Object.keys(s.panes)) {
+    const meta = paneMeta(paneId, s)
+    const agent = meta?.agent
+    // Only a conversation that is known to be stopped: never mid-task.
+    if (!meta?.alive || !agent?.sessionId || agent.status !== 'idle') continue
+    if (Date.now() - (lastAuto.get(paneId) || 0) < 5 * 60_000) continue
+    const cur = paneProfile(paneId, s)
+    if (!cur) continue
+    const curLoad = load(s.usage.find((u) => u.profileId === cur.id))
+    if (!Number.isFinite(curLoad) || curLoad < at) continue
+    const best = switchTargets(paneId, s)
+      .filter((p) => p.auth !== 'apikey')
+      .map((p) => ({ p, l: load(s.usage.find((u) => u.profileId === p.id)) }))
+      .filter((x) => Number.isFinite(x.l) && x.l < at && x.l < curLoad - 5)
+      .sort((a, b) => a.l - b.l)[0]
+    if (!best) continue
+    lastAuto.set(paneId, Date.now())
+    const hit = curLoad >= 100 && s.settings.autoSwitchContinue
+    const title = paneTitle(paneId, s)
+    void switchAccount(paneId, best.p.id, hit ? t('switch.continuePrompt') : undefined).then((err) => {
+      void uz.app.notify({
+        title: err ? t('switch.autoFailed', { name: title }) : t('switch.autoTitle', { name: title }),
+        body: err || t('switch.autoBody', { from: cur.name, to: best.p.name, pct: Math.round(curLoad) }),
+        paneId,
+        silent: !get().settings.notifySound
+      })
+    })
+  }
+}
+
+let autoTimer: ReturnType<typeof setTimeout> | undefined
+useApp.subscribe((s, prev) => {
+  if (!s.settings.autoSwitch || (s.usage === prev.usage && s.metas === prev.metas && s.settings === prev.settings)) return
+  clearTimeout(autoTimer)
+  autoTimer = setTimeout(autoSwitchCheck, 300)
+})
 
 export function closeTab(tabId: string = get().activeTab, force = false): void {
   const tab = get().tabs.find((t) => t.id === tabId)
@@ -874,13 +1045,45 @@ function agentFinished(paneId: string, meta: SessionMeta): void {
   set({ attention: { ...s.attention, [paneId]: Date.now() } })
   updateBadge()
   void uz.app.bounce()
+  maybeRefreshUsage(paneId)
   if (!s.settings.notifyAgentDone) return
   const profile = paneProfile(paneId, s)
   void uz.app.notify({
     title: t('notify.done', { name: paneTitle(paneId, s) }),
     body: t('notify.doneBody', { project: baseName(meta.agent?.cwd || meta.cwd, s.home), account: profile?.name || (meta.agent?.kind === 'codex' ? 'Codex' : 'Claude') }),
-    paneId
+    paneId,
+    silent: !s.settings.notifySound
   })
+}
+
+/** An agent stopped to ask for a permission or an answer. */
+function agentWaiting(paneId: string, meta: SessionMeta): void {
+  if (isWatched(paneId)) return
+  const s = get()
+  set({ attention: { ...s.attention, [paneId]: Date.now() } })
+  updateBadge()
+  void uz.app.bounce()
+  if (!s.settings.notifyAgentWaiting) return
+  const profile = paneProfile(paneId, s)
+  const permission = meta.agent?.waitingFor === 'permission prompt'
+  void uz.app.notify({
+    title: t(permission ? 'notify.permission' : 'notify.question', { name: paneTitle(paneId, s) }),
+    body: t('notify.doneBody', { project: baseName(meta.agent?.cwd || meta.cwd, s.home), account: profile?.name || (meta.agent?.kind === 'codex' ? 'Codex' : 'Claude') }),
+    paneId,
+    silent: !s.settings.notifySound
+  })
+}
+
+/** With auto switch on, a stopped agent on a nearly full account gets fresh numbers (once a minute at most). */
+function maybeRefreshUsage(paneId: string): void {
+  const s = get()
+  if (!s.settings.autoSwitch || Date.now() - lastForcedUsage < 60_000) return
+  const p = paneProfile(paneId, s)
+  const l = load(s.usage.find((u) => u.profileId === p?.id))
+  if (Number.isFinite(l) && l >= s.settings.autoSwitchAt - 15) {
+    lastForcedUsage = Date.now()
+    void refreshUsage(true)
+  }
 }
 
 uz.pty.onMeta((id, meta) => {
@@ -888,7 +1091,9 @@ uz.pty.onMeta((id, meta) => {
   set((s) => ({ metas: { ...s.metas, [id]: meta } }))
   const paneId = paneBySession(id)
   if (!paneId) return
-  if (prev?.agent?.status === 'busy' && meta.agent?.status === 'idle') agentFinished(paneId, meta)
+  if (meta.agent?.sessionId) lastAgent.set(paneId, { kind: meta.agent.kind, sessionId: meta.agent.sessionId, home: meta.agent.home, cwd: meta.agent.cwd })
+  if (meta.agent?.status === 'waiting' && prev?.agent?.status !== 'waiting') agentWaiting(paneId, meta)
+  else if (prev?.agent?.status === 'busy' && meta.agent?.status === 'idle') agentFinished(paneId, meta)
   else if (prev?.agent && !meta.agent && prev.agent.status === 'busy') agentFinished(paneId, meta)
   if (meta.bellAt > (prev?.bellAt || 0) && !isWatched(paneId)) {
     set((s) => ({ attention: { ...s.attention, [paneId]: Date.now() } }))
@@ -897,7 +1102,8 @@ uz.pty.onMeta((id, meta) => {
 })
 
 uz.pty.onExit((id) => {
-  const paneId = paneBySession(id)
+  const paneId = replacing.has(id) ? undefined : paneBySession(id)
+  if (paneId) rememberPane(paneId)
   set((s) => {
     const metas = { ...s.metas }
     delete metas[id]

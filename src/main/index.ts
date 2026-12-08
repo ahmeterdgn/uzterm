@@ -429,9 +429,9 @@ function registerIpc(): void {
   })
   handle('app:reveal', (p: string) => shell.showItemInFolder(p))
   handle('app:openPath', (p: string) => shell.openPath(p))
-  handle('app:notify', (o: { title: string; body: string; paneId?: string }) => {
+  handle('app:notify', (o: { title: string; body: string; paneId?: string; silent?: boolean }) => {
     if (!Notification.isSupported()) return
-    const n = new Notification({ title: o.title, body: o.body, silent: false })
+    const n = new Notification({ title: o.title, body: o.body, silent: !!o.silent })
     keepNotifications.add(n)
     n.on('click', () => {
       if (!win) createWindow()

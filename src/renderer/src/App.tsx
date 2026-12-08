@@ -67,6 +67,14 @@ function runMenu(cmd: string): void {
     case 'relax':
       if (pane) void uz.pty.signal(s.panes[pane].sessionId, 'renice')
       return
+    case 'switchAccount':
+    case 'fork':
+      if (pane) openOverlay({ type: 'switchAccount', paneId: pane, mode: cmd === 'fork' ? 'fork' : 'switch' })
+      return
+    case 'searchSessions':
+      if (s.settings.sidebarHidden) void updateSettings({ sidebarHidden: false })
+      window.dispatchEvent(new Event('uz:search-sessions'))
+      return
     case 'closePane':
       if (s.overlay) return closeOverlay()
       if (s.view !== 'terminal') return setView('terminal')
@@ -167,7 +175,7 @@ function Overlays() {
     case 'about':
       return <AboutDialog />
     case 'switchAccount':
-      return <SwitchAccountDialog paneId={overlay.paneId} />
+      return <SwitchAccountDialog paneId={overlay.paneId} mode={overlay.mode} />
   }
 }
 

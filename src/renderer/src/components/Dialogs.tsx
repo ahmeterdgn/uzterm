@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Archive, ExternalLink, Gauge, RotateCcw } from 'lucide-react'
+import { Archive, ArrowLeftRight, ExternalLink, Gauge, GitFork, RotateCcw } from 'lucide-react'
+import type { Profile } from '@shared/types'
 import { uz } from '../api'
-import { closeOverlay, paneMeta, paneProfile, paneTitle, renamePane, switchAccount, switchTargets, updateSettings, useApp } from '../store/app'
+import { closeOverlay, forkConversation, paneMeta, paneProfile, paneTitle, renamePane, switchAccount, switchTargets, updateSettings, useApp } from '../store/app'
 import { t, useLang } from '../lib/i18n'
 import { tildify } from '../lib/format'
 import { Modal } from './Modal'
@@ -171,15 +172,18 @@ export function Welcome() {
   )
 }
 
-export function SwitchAccountDialog({ paneId }: { paneId: string }) {
+export function SwitchAccountDialog({ paneId, mode: initial = 'switch' }: { paneId: string; mode?: 'switch' | 'fork' }) {
   useLang()
   const agent = useApp((s) => paneMeta(paneId, s)?.agent)
   const current = useApp((s) => paneProfile(paneId, s))
   const targets = useApp(useShallow((s) => switchTargets(paneId, s)))
   const usage = useApp((s) => s.usage)
   const home = useApp((s) => s.home)
+  const [mode, setMode] = useState<'switch' | 'fork'>(initial)
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const canFork = agent?.kind === 'claude'
+  const fork = mode === 'fork' && canFork
   const best = targets.reduce<{ id?: string; l: number }>((b, p) => {
     const l = load(usage.find((u) => u.profileId === p.id))
     return l < b.l ? { id: p.id, l } : b
@@ -187,18 +191,39 @@ export function SwitchAccountDialog({ paneId }: { paneId: string }) {
   const pick = async (id: string) => {
     setBusy(id)
     setErr(null)
-    const e = await switchAccount(paneId, id)
+    const e = fork ? await forkConversation(paneId, id) : await switchAccount(paneId, id)
     setBusy(null)
     if (e) setErr(t('switch.failed', { err: e }))
     else closeOverlay()
   }
   const kindName = agent?.kind === 'codex' ? 'Codex' : 'Claude'
+  const row = (p: Profile, tag?: React.ReactNode) => (
+    <button key={p.id} className="switch-row" disabled={!!busy} title={profileHome(p, home)} onClick={() => void pick(p.id)}>
+      <span className="chip-dot" style={{ background: p.color }} />
+      <span className="switch-name">{p.name}</span>
+      {tag}
+      <MiniLimits usage={usage.find((u) => u.profileId === p.id)} />
+      {busy === p.id && <span className="switch-spin" />}
+    </button>
+  )
   return (
-    <Modal title={t('switch.title')} width={460}>
+    <Modal title={fork ? t('fork.title') : t('switch.title')} width={480}>
       <div className="modal-body switch-body">
-        <p className="switch-lead">{t('switch.body')}</p>
-        {agent?.status === 'busy' && <p className="switch-warn">{t('switch.busy')}</p>}
-        {current && (
+        {canFork && (
+          <div className="segmented small switch-mode">
+            <button className={!fork ? 'on' : ''} onClick={() => setMode('switch')} title={t('switch.moveHint')}>
+              <ArrowLeftRight size={13} /> {t('switch.move')}
+            </button>
+            <button className={fork ? 'on' : ''} onClick={() => setMode('fork')} title={t('switch.forkHint')}>
+              <GitFork size={13} /> {t('switch.fork')}
+            </button>
+          </div>
+        )}
+        <p className="switch-lead">{fork ? t('fork.body') : t('switch.body')}</p>
+        {!fork && agent?.status === 'busy' && <p className="switch-warn">{t('switch.busy')}</p>}
+        {!agent?.sessionId && <p className="switch-warn">{t('switch.noAgent')}</p>}
+        {fork && current && row(current, <span className="switch-tag">{t('fork.same')}</span>)}
+        {!fork && current && (
           <div className="switch-row current">
             <span className="chip-dot" style={{ background: current.color }} />
             <span className="switch-name">{current.name}</span>
@@ -206,17 +231,8 @@ export function SwitchAccountDialog({ paneId }: { paneId: string }) {
             <MiniLimits usage={usage.find((u) => u.profileId === current.id)} />
           </div>
         )}
-        {!agent?.sessionId && <p className="switch-warn">{t('switch.noAgent')}</p>}
-        {agent?.sessionId && targets.length === 0 && <p className="switch-warn">{t('switch.none', { kind: kindName })}</p>}
-        {targets.map((p) => (
-          <button key={p.id} className="switch-row" disabled={!!busy} title={profileHome(p, home)} onClick={() => void pick(p.id)}>
-            <span className="chip-dot" style={{ background: p.color }} />
-            <span className="switch-name">{p.name}</span>
-            {p.id === best && <span className="switch-tag best">{t('switch.best')}</span>}
-            <MiniLimits usage={usage.find((u) => u.profileId === p.id)} />
-            {busy === p.id && <span className="switch-spin" />}
-          </button>
-        ))}
+        {agent?.sessionId && !fork && targets.length === 0 && <p className="switch-warn">{t('switch.none', { kind: kindName })}</p>}
+        {agent?.sessionId && targets.map((p) => row(p, p.id === best ? <span className="switch-tag best">{t('switch.best')}</span> : undefined))}
         {err && <p className="switch-err">{err}</p>}
       </div>
     </Modal>

@@ -10,7 +10,7 @@ import { paneIds } from '../lib/layout'
 import { t, useLang } from '../lib/i18n'
 import { paneStatus, StatusDot, type PaneStatus } from './bits'
 
-const RANK: Record<PaneStatus, number> = { attention: 5, busy: 4, idle: 3, running: 2, shell: 1, off: 0 }
+const RANK: Record<PaneStatus, number> = { waiting: 6, attention: 5, busy: 4, idle: 3, running: 2, shell: 1, off: 0 }
 
 function tabStatus(tab: TabState, s: AppState): PaneStatus {
   let best: PaneStatus = 'off'

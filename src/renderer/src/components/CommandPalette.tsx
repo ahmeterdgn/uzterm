@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ClockArrowLeft, Columns2, Gauge, Globe, Maximize2, Plus, Power, Rows2, Search, Settings, SquareTerminal, Users, LayoutGrid } from 'lucide-react'
+import { Archive, ClockArrowLeft, Columns2, GitFork, Gauge, Globe, Maximize2, Plus, Power, Rows2, Search, Settings, SquareTerminal, Users, LayoutGrid } from 'lucide-react'
 import { terms } from '../lib/terms'
 import { uz } from '../api'
-import { activePaneId, applyLayout, switchAccount, switchTargets, closeOverlay, toggleZoomPane, focusPane, openOverlay, openTab, paneCwd, paneProfile, paneTitle, setView, splitPane, updateSettings, useApp } from '../store/app'
+import { activePaneId, applyLayout, forkConversation, paneMeta, switchAccount, switchTargets, closeOverlay, toggleZoomPane, focusPane, openOverlay, openTab, paneCwd, paneProfile, paneTitle, setView, splitPane, updateSettings, useApp } from '../store/app'
 import { resumeLaunch } from '../lib/launch'
 import { ago, baseName } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
@@ -87,6 +87,12 @@ export function CommandPalette() {
           icon: <span className="chip-dot" style={{ background: p.color }} />,
           run: () => void switchAccount(here, p.id)
         })
+      }
+      if (paneMeta(here, st)?.agent?.kind === 'claude' && paneMeta(here, st)?.agent?.sessionId) {
+        cmds.push({ id: 'fork', group: t('palette.cmd'), label: t('fork.palette'), icon: <GitFork size={15} />, run: () => void forkConversation(here) })
+        for (const p of switchTargets(here, st)) {
+          cmds.push({ id: `fork-${p.id}`, group: t('palette.cmd'), label: t('fork.paletteOn', { name: p.name }), icon: <GitFork size={15} />, run: () => void forkConversation(here, p.id) })
+        }
       }
     }
     const panes: Item[] = Object.keys(st.panes).map((id) => {

@@ -97,6 +97,7 @@ interface ClaudeRegistryEntry {
   name?: string
   status?: string
   statusUpdatedAt?: number
+  waitingFor?: string
   updatedAt?: number
 }
 
@@ -124,7 +125,7 @@ export class AgentResolver {
         const raw = await fs.readFile(join(home, 'sessions', `${pid}.json`), 'utf8')
         const e = JSON.parse(raw) as ClaudeRegistryEntry
         this.claudeHomeOfPid.set(pid, home)
-        const status = e.status === 'busy' ? 'busy' : e.status === 'idle' ? 'idle' : 'unknown'
+        const status = e.status === 'busy' ? 'busy' : e.status === 'idle' ? 'idle' : e.status === 'waiting' ? 'waiting' : 'unknown'
         return {
           kind: 'claude',
           pid,
@@ -133,6 +134,7 @@ export class AgentResolver {
           cwd: e.cwd,
           name: e.name,
           status,
+          waitingFor: status === 'waiting' && typeof e.waitingFor === 'string' ? e.waitingFor : undefined,
           statusAt: e.statusUpdatedAt || e.updatedAt
         }
       } catch {

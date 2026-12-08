@@ -12,8 +12,10 @@ export interface AgentInfo {
   home?: string
   /** Display name the agent gave the conversation. */
   name?: string
-  /** 'busy' while the agent works, 'idle' when it waits for you. */
-  status?: 'busy' | 'idle' | 'unknown'
+  /** 'busy' while the agent works, 'idle' when it waits for a prompt, 'waiting' when it asks for something (a permission). */
+  status?: 'busy' | 'idle' | 'waiting' | 'unknown'
+  /** What a waiting agent asks for, in its own words ("permission prompt"). */
+  waitingFor?: string
   statusAt?: number
   cwd?: string
 }
@@ -220,6 +222,21 @@ export interface SideFolder {
   panes: string[]
   /** The folder this one sits in; top level when absent. */
   parent?: string
+  /** Sessions that were in the folder and closed: started again with the folder. */
+  saved?: SavedPane[]
+}
+
+/** A closed session kept in a folder: enough to start it again. */
+export interface SavedPane {
+  /** The pane id it had. */
+  id: string
+  cwd: string
+  title: string
+  /** The name the user gave it, if any. */
+  label?: string
+  profileId?: string
+  agent?: { kind: AgentKind; sessionId: string; home?: string }
+  closedAt: number
 }
 
 /** How the sidebar is arranged; project groups are keyed "cwd:<path>", folders "f:<id>". */
@@ -292,7 +309,17 @@ export interface Settings {
   copyOnSelect: boolean
   confirmClose: boolean
   notifyAgentDone: boolean
+  /** Notify when an agent stops to ask for a permission or an answer. */
+  notifyAgentWaiting: boolean
+  /** Notifications make a sound. */
+  notifySound: boolean
   autoResumeAgents: boolean
+  /** Move a conversation to the account with the most room when its own is nearly used up. */
+  autoSwitch: boolean
+  /** Usage (percent of the session or weekly limit) at which it moves. */
+  autoSwitchAt: number
+  /** When it moved because the limit was hit mid-task, tell it to carry on. */
+  autoSwitchContinue: boolean
   /** Download new versions in the background; they install on the next restart. */
   autoUpdate: boolean
   sidebarWidth: number
@@ -331,7 +358,12 @@ export const DEFAULT_SETTINGS: Settings = {
   copyOnSelect: false,
   confirmClose: true,
   notifyAgentDone: true,
+  notifyAgentWaiting: true,
+  notifySound: true,
   autoResumeAgents: true,
+  autoSwitch: false,
+  autoSwitchAt: 95,
+  autoSwitchContinue: true,
   autoUpdate: true,
   sidebarWidth: 260,
   sidebarHidden: false,

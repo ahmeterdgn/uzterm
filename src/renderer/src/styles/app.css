@@ -1179,6 +1179,11 @@ body.side-dragging .side-row:hover .side-row-x {
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
   animation: busy 1.4s ease-out infinite;
 }
+.dot-waiting {
+  background: var(--danger);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--danger) 80%, transparent);
+  animation: attention 0.9s ease-in-out infinite;
+}
 .dot-attention {
   background: var(--warn);
   box-shadow: 0 0 8px color-mix(in srgb, var(--warn) 80%, transparent);
@@ -3304,4 +3309,67 @@ button.switch-row:disabled {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* -------------------------------------------------- sidebar search, saved rows */
+
+.side-section-row .grow {
+  flex: 1;
+}
+.side-section-row .icon-btn.on {
+  color: var(--accent);
+}
+.side-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px 8px;
+  padding: 0 4px 0 9px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--faint);
+}
+.side-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.side-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+}
+.side-row.saved {
+  color: var(--faint);
+}
+.side-row.saved .side-row-title {
+  font-style: italic;
+}
+.side-row-play {
+  flex: none;
+  color: var(--faint);
+  opacity: 0;
+}
+.side-row.saved:hover .side-row-play {
+  opacity: 1;
+  color: var(--accent);
+}
+.side-group-saved {
+  margin-left: 3px;
+  color: var(--faint);
+  opacity: 0.7;
+}
+.switch-mode {
+  align-self: flex-start;
+  margin-bottom: 4px;
+}
+.switch-mode button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }

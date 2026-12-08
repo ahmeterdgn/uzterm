@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { ArrowLeftRight, Columns2, GripVertical, Maximize2, Minimize2, Rows2, Search, X } from 'lucide-react'
+import { ArrowLeftRight, Columns2, GitFork, GripVertical, Maximize2, Minimize2, Rows2, Search, X } from 'lucide-react'
 import type { PaneNode, TabState } from '@shared/types'
 import { closePane, focusPane, openOverlay, paneMeta, paneProfile, paneTitle, splitPane, toggleZoomPane, useApp, renamePane, movePaneTo, zoomedPane, type DropZone } from '../store/app'
 import { terms } from '../lib/terms'
@@ -181,6 +181,11 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
         {canSwitch && (
           <button className="icon-btn" title={t('switch.title')} onMouseDown={(e) => e.stopPropagation()} onClick={() => openOverlay({ type: 'switchAccount', paneId })}>
             <ArrowLeftRight size={13} />
+          </button>
+        )}
+        {canSwitch && meta?.agent?.kind === 'claude' && (
+          <button className="icon-btn" title={t('fork.title')} onMouseDown={(e) => e.stopPropagation()} onClick={() => openOverlay({ type: 'switchAccount', paneId, mode: 'fork' })}>
+            <GitFork size={13} />
           </button>
         )}
         <button className="icon-btn" title={t('pane.splitRight')} onMouseDown={(e) => e.stopPropagation()} onClick={() => splitPane('right', undefined, paneId)}>

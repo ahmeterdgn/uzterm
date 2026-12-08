@@ -133,8 +133,25 @@ export function SettingsView() {
             </div>
           </Row>
           <Toggle k="notifyAgentDone" label={t('set.notify')} />
+          <Toggle k="notifyAgentWaiting" label={t('set.notifyWaiting')} />
+          <Toggle k="notifySound" label={t('set.notifySound')} />
           <Toggle k="autoResumeAgents" label={t('set.autoResume')} />
           <Toggle k="confirmClose" label={t('set.confirmClose')} />
+        </section>
+
+        <section className="set-card">
+          <h3>{t('set.accountsCard')}</h3>
+          <Toggle k="autoSwitch" label={t('set.autoSwitch')} />
+          <p className="muted small">{t('set.autoSwitchHint')}</p>
+          {s.autoSwitch && (
+            <>
+              <Row label={t('set.autoSwitchAt')} hint={t('set.autoSwitchAtHint')}>
+                <input type="range" min={50} max={100} step={1} value={s.autoSwitchAt} onChange={(e) => void updateSettings({ autoSwitchAt: +e.target.value })} />
+                <span className="set-val">{t('pct', { n: s.autoSwitchAt })}</span>
+              </Row>
+              <Toggle k="autoSwitchContinue" label={t('set.autoSwitchContinue')} />
+            </>
+          )}
         </section>
 
         <UpdatesCard />

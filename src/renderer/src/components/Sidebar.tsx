@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { uz } from '../api'
 import { SideVersion, UpdateCard } from './UpdateCard'
-import { Archive, ChevronRight, Folder, FolderClosed, FolderPlus, Gauge, LayoutGrid, Plus, Settings as Cog, SquareTerminal, Users, X } from 'lucide-react'
+import { Archive, ChevronRight, Folder, FolderClosed, FolderPlus, Gauge, LayoutGrid, Play, Plus, Search, Settings as Cog, SquareTerminal, Users, X } from 'lucide-react'
+import type { SavedPane } from '@shared/types'
 import {
   closePane,
   createFolder,
@@ -10,7 +11,7 @@ import {
   folderKey,
   folderWith,
   folderWithin,
-  gatherPanes,
+  forgetSaved,
   gatherProject,
   moveGroup,
   movePane,
@@ -28,6 +29,8 @@ import {
   renamePane,
   selectTab,
   setView,
+  startFolder,
+  startSaved,
   tabOfPane,
   toggleCollapsed,
   useApp,
@@ -57,6 +60,10 @@ interface Group {
   children: Group[]
   /** Every session in this group and the folders inside it. */
   all: string[]
+  /** Closed sessions the folder keeps, to start again. */
+  saved: SavedPane[]
+  /** Closed sessions here and in the folders inside. */
+  savedCount: number
   parentKey?: string
 }
 
@@ -131,10 +138,36 @@ function PaneRow({ paneId, active, group, depth, dnd }: { paneId: string; active
   )
 }
 
-function GroupView({ g, depth, activePane, dnd, editing, setEditing }: { g: Group; depth: number; activePane?: string; dnd: DnD; editing: string | null; setEditing: (id: string | null) => void }) {
+function SavedRow({ p, folderId, depth }: { p: SavedPane; folderId: string; depth: number }) {
+  const profile = useApp((s) => (p.profileId ? s.profiles.find((x) => x.id === p.profileId) : undefined))
+  return (
+    <div className="side-row saved" style={{ '--depth': depth } as React.CSSProperties} title={`${p.title}\n${t('folder.closed')}`} onClick={() => startSaved(folderId, p.id)}>
+      <StatusDot status="off" />
+      <span className="side-row-title">{p.title}</span>
+      {profile && profile.kind !== 'shell' && (
+        <span className="side-row-acc" style={{ color: profile.color }}>
+          {profile.name}
+        </span>
+      )}
+      <Play size={11} className="side-row-play" />
+      <button
+        className="side-row-x icon-btn"
+        title={t('folder.forget')}
+        onClick={(e) => {
+          e.stopPropagation()
+          forgetSaved(folderId, p.id)
+        }}
+      >
+        <X size={12} />
+      </button>
+    </div>
+  )
+}
+
+function GroupView({ g, depth, activePane, dnd, editing, setEditing, open }: { g: Group; depth: number; activePane?: string; dnd: DnD; editing: string | null; setEditing: (id: string | null) => void; open?: boolean }) {
   const home = useApp((s) => s.home)
   const view = useApp((s) => s.view)
-  const collapsed = useApp((s) => s.sidebar.collapsed.includes(g.key))
+  const collapsed = useApp((s) => s.sidebar.collapsed.includes(g.key)) && !open
   const attention = useApp((s) => g.all.some((id) => s.attention[id]))
   const isEditing = editing === g.key
   const dropCls = dnd.drop?.key === g.key ? ` drop-${dnd.drop.pos}` : ''
@@ -176,10 +209,18 @@ function GroupView({ g, depth, activePane, dnd, editing, setEditing }: { g: Grou
             {g.name}
           </span>
         )}
-        <span className="side-group-count">{g.all.length}</span>
+        <span className="side-group-count">
+          {g.all.length}
+          {g.savedCount > 0 && <span className="side-group-saved">+{g.savedCount}</span>}
+        </span>
         <span className="side-group-actions" onClick={(e) => e.stopPropagation()}>
-          {g.all.length > 1 && (
-            <button className="icon-btn" title={t('sidebar.gridHere')} onClick={() => (g.kind === 'project' ? gatherProject(g.cwd!) : gatherPanes(g.all, g.name))}>
+          {g.kind === 'folder' && (g.savedCount > 0 || g.all.length > 1) && (
+            <button className="icon-btn" title={t('folder.start')} onClick={() => startFolder(g.folderId!)}>
+              <Play size={12} />
+            </button>
+          )}
+          {g.kind === 'project' && g.all.length > 1 && (
+            <button className="icon-btn" title={t('sidebar.gridHere')} onClick={() => gatherProject(g.cwd!)}>
               <LayoutGrid size={12} />
             </button>
           )}
@@ -205,12 +246,15 @@ function GroupView({ g, depth, activePane, dnd, editing, setEditing }: { g: Grou
       {!collapsed && (
         <>
           {g.children.map((c) => (
-            <GroupView key={c.key} g={c} depth={depth + 1} activePane={activePane} dnd={dnd} editing={editing} setEditing={setEditing} />
+            <GroupView key={c.key} g={c} depth={depth + 1} activePane={activePane} dnd={dnd} editing={editing} setEditing={setEditing} open={open} />
           ))}
           {g.ids.map((id) => (
             <PaneRow key={id} paneId={id} active={id === activePane && view === 'terminal'} group={g} depth={depth} dnd={dnd} />
           ))}
-          {g.kind === 'folder' && g.ids.length === 0 && g.children.length === 0 && (
+          {g.saved.map((p) => (
+            <SavedRow key={`s-${p.id}`} p={p} folderId={g.folderId!} depth={depth} />
+          ))}
+          {g.kind === 'folder' && g.ids.length === 0 && g.children.length === 0 && g.saved.length === 0 && (
             <div className={`side-folder-empty${dnd.drop?.key === g.key ? ' drop-into' : ''}`} data-side-empty={g.key}>
               {t('sidebar.dropHere')}
             </div>
@@ -246,7 +290,18 @@ export function Sidebar() {
   const [dragging, setDragging] = useState<string | null>(null)
   const [drop, setDrop] = useState<DropAt | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
+  const [query, setQuery] = useState<string | null>(null)
+  const q = (query || '').trim().toLowerCase()
   const scroller = useRef<HTMLDivElement>(null)
+  const searchBox = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const open = () => {
+      setQuery((v) => v ?? '')
+      setTimeout(() => searchBox.current?.select(), 0)
+    }
+    window.addEventListener('uz:search-sessions', open)
+    return () => window.removeEventListener('uz:search-sessions', open)
+  }, [])
 
   // Folders the user made (inside one another), then project groups (by
   // working directory) for everything else; all in the order the user
@@ -267,7 +322,8 @@ export function Sidebar() {
     for (const f of sidebar.folders) {
       const ids = f.panes.filter((p) => panes[p] && !inFolder.has(p))
       ids.forEach((p) => inFolder.add(p))
-      folderGroups.set(f.id, { key: folderKey(f.id), kind: 'folder', name: f.name, folderId: f.id, ids, children: [], all: [] })
+      const saved = (f.saved || []).filter((p) => !panes[p.id])
+      folderGroups.set(f.id, { key: folderKey(f.id), kind: 'folder', name: f.name, folderId: f.id, ids, children: [], all: [], saved, savedCount: 0 })
     }
     // Hang each folder under its parent; a missing parent or a loop puts it at the top.
     const tops: Group[] = []
@@ -282,6 +338,7 @@ export function Sidebar() {
     const fill = (g: Group): string[] => {
       g.children = sortGroups(g.children)
       g.all = [...g.children.flatMap(fill), ...g.ids]
+      g.savedCount = g.saved.length + g.children.reduce((n, c) => n + c.savedCount, 0)
       return g.all
     }
     tops.forEach(fill)
@@ -301,17 +358,37 @@ export function Sidebar() {
     }
     const projects: Group[] = [...byCwd.entries()].map(([cwd, ids]) => {
       const key = projectKey(cwd)
-      return { key, kind: 'project', name: sidebar.names?.[key] || baseName(cwd, st.home), cwd, ids, children: [], all: ids }
+      return { key, kind: 'project', name: sidebar.names?.[key] || baseName(cwd, st.home), cwd, ids, children: [], all: ids, saved: [], savedCount: 0 }
     })
     const index = new Map<string, Group>()
     for (const g of [...folderGroups.values(), ...projects]) index.set(g.key, g)
+
+    // Searching: a group whose name matches shows whole; otherwise only the
+    // sessions (by name, folder on disk, account) that match.
+    let shown: Group[] = sortGroups([...tops, ...projects])
+    if (q) {
+      const has = (text: string | undefined) => !!text && text.toLowerCase().includes(q)
+      const paneHit = (id: string) => {
+        const m = paneMeta(id, st)
+        return has(paneTitle(id, st)) || has(paneCwd(id, st)) || has(paneProfile(id, st)?.name) || has(m?.agent?.name)
+      }
+      const cut = (g: Group): Group | null => {
+        if (has(g.name) || has(g.cwd)) return g
+        const children = g.children.map(cut).filter((c): c is Group => !!c)
+        const ids = g.ids.filter(paneHit)
+        const saved = g.saved.filter((p) => has(p.title) || has(p.cwd))
+        if (!children.length && !ids.length && !saved.length) return null
+        return { ...g, children, ids, saved, all: [...children.flatMap((c) => c.all), ...ids], savedCount: saved.length + children.reduce((n, c) => n + c.savedCount, 0) }
+      }
+      shown = shown.map(cut).filter((g): g is Group => !!g)
+    }
     return {
-      groups: sortGroups([...tops, ...projects]),
+      groups: shown,
       natural: [...folderGroups.values(), ...projects].map((g) => g.key),
       index
     }
     // metas changes move panes between projects when they cd.
-  }, [tabs, panes, metas, sidebar])
+  }, [tabs, panes, metas, sidebar, q])
 
   const latest = useRef({ index, natural, groups })
   latest.current = { index, natural, groups }
@@ -557,6 +634,19 @@ export function Sidebar() {
       <div className={`sidebar-scroll${drop?.key === 'root' ? ' drop-out' : ''}`} ref={scroller}>
         <div className="side-section-row">
           <div className="side-section-title">{t('nav.sessions')}</div>
+          <span className="grow" />
+          <button
+            className={`icon-btn${query !== null ? ' on' : ''}`}
+            title={`${t('search.open')} ⇧⌘F`}
+            onClick={() => {
+              if (query === null) {
+                setQuery('')
+                setTimeout(() => searchBox.current?.focus(), 0)
+              } else setQuery(null)
+            }}
+          >
+            <Search size={13} />
+          </button>
           <button
             className={`icon-btn${drop?.key === 'new' ? ' drop-target' : ''}`}
             title={t('sidebar.newFolderHint')}
@@ -566,9 +656,35 @@ export function Sidebar() {
             <FolderPlus size={14} />
           </button>
         </div>
-        {groups.length === 0 && <div className="side-empty">{t('sidebar.empty')}</div>}
+        {query !== null && (
+          <div className="side-search">
+            <Search size={12} />
+            <input
+              ref={searchBox}
+              value={query}
+              placeholder={t('search.ph')}
+              spellCheck={false}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation()
+                  setQuery(null)
+                } else if (e.key === 'Enter') {
+                  const first = groups.flatMap((g) => [...g.all])[0]
+                  if (first) focusPane(first)
+                }
+              }}
+            />
+            {query && (
+              <button className="icon-btn" onClick={() => setQuery('')}>
+                <X size={11} />
+              </button>
+            )}
+          </div>
+        )}
+        {groups.length === 0 && <div className="side-empty">{q ? t('search.none') : t('sidebar.empty')}</div>}
         {groups.map((g) => (
-          <GroupView key={g.key} g={g} depth={0} activePane={activePane} dnd={dnd} editing={editing} setEditing={setEditing} />
+          <GroupView key={g.key} g={g} depth={0} activePane={activePane} dnd={dnd} editing={editing} setEditing={setEditing} open={!!q} />
         ))}
         {drop?.key === 'root' && <div className="side-drop-out">{t('sidebar.drop.out')}</div>}
       </div>

@@ -4,10 +4,11 @@ import type { AccountUsage, Profile, SessionMeta, UsageWindow } from '@shared/ty
 import { t } from '../lib/i18n'
 import { duration, pctColor } from '../lib/format'
 
-export type PaneStatus = 'busy' | 'idle' | 'attention' | 'shell' | 'running' | 'off'
+export type PaneStatus = 'busy' | 'idle' | 'waiting' | 'attention' | 'shell' | 'running' | 'off'
 
 export function paneStatus(meta: SessionMeta | undefined, attention: boolean): PaneStatus {
   if (!meta || !meta.alive) return 'off'
+  if (meta.agent?.status === 'waiting') return 'waiting'
   if (attention) return 'attention'
   if (meta.agent) return meta.agent.status === 'busy' ? 'busy' : meta.agent.status === 'idle' ? 'idle' : 'running'
   if (meta.foreground) return 'running'
@@ -24,6 +25,8 @@ export function statusText(status: PaneStatus, meta: SessionMeta | undefined): s
       return t('status.busy')
     case 'idle':
       return t('status.idle')
+    case 'waiting':
+      return meta?.agent?.waitingFor === 'permission prompt' ? t('status.permission') : t('status.waiting')
     case 'attention':
       return meta?.agent ? t('status.idle') : t('status.done')
     case 'running':
