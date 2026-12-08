@@ -218,12 +218,14 @@ export interface SideFolder {
   name: string
   /** Pane ids, in display order. */
   panes: string[]
+  /** The folder this one sits in; top level when absent. */
+  parent?: string
 }
 
 /** How the sidebar is arranged; project groups are keyed "cwd:<path>", folders "f:<id>". */
 export interface SidebarLayout {
   folders: SideFolder[]
-  /** Order of groups and folders. Keys not listed follow, in natural order. */
+  /** Order of groups and folders (at every level). Keys not listed follow, in natural order. */
   order: string[]
   /** Collapsed groups and folders. */
   collapsed: string[]

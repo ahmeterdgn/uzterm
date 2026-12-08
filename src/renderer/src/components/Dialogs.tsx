@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Archive, ExternalLink, Gauge, RotateCcw } from 'lucide-react'
 import { uz } from '../api'
-import { closeOverlay, paneTitle, renamePane, updateSettings, useApp } from '../store/app'
+import { closeOverlay, paneMeta, paneProfile, paneTitle, renamePane, switchAccount, switchTargets, updateSettings, useApp } from '../store/app'
 import { t, useLang } from '../lib/i18n'
 import { tildify } from '../lib/format'
 import { Modal } from './Modal'
 import { Logo, Wordmark } from './Logo'
-import { Avatar } from './bits'
+import { Avatar, MiniLimits } from './bits'
+import { load, profileHome } from '../lib/launch'
 import { useShallow } from 'zustand/react/shallow'
 
 export function RenameDialog({ paneId }: { paneId: string }) {
@@ -165,6 +166,58 @@ export function Welcome() {
         <button className="btn primary" onClick={finish}>
           {t('welcome.start')}
         </button>
+      </div>
+    </Modal>
+  )
+}
+
+export function SwitchAccountDialog({ paneId }: { paneId: string }) {
+  useLang()
+  const agent = useApp((s) => paneMeta(paneId, s)?.agent)
+  const current = useApp((s) => paneProfile(paneId, s))
+  const targets = useApp(useShallow((s) => switchTargets(paneId, s)))
+  const usage = useApp((s) => s.usage)
+  const home = useApp((s) => s.home)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const best = targets.reduce<{ id?: string; l: number }>((b, p) => {
+    const l = load(usage.find((u) => u.profileId === p.id))
+    return l < b.l ? { id: p.id, l } : b
+  }, { l: Infinity }).id
+  const pick = async (id: string) => {
+    setBusy(id)
+    setErr(null)
+    const e = await switchAccount(paneId, id)
+    setBusy(null)
+    if (e) setErr(t('switch.failed', { err: e }))
+    else closeOverlay()
+  }
+  const kindName = agent?.kind === 'codex' ? 'Codex' : 'Claude'
+  return (
+    <Modal title={t('switch.title')} width={460}>
+      <div className="modal-body switch-body">
+        <p className="switch-lead">{t('switch.body')}</p>
+        {agent?.status === 'busy' && <p className="switch-warn">{t('switch.busy')}</p>}
+        {current && (
+          <div className="switch-row current">
+            <span className="chip-dot" style={{ background: current.color }} />
+            <span className="switch-name">{current.name}</span>
+            <span className="switch-tag">{t('switch.current')}</span>
+            <MiniLimits usage={usage.find((u) => u.profileId === current.id)} />
+          </div>
+        )}
+        {!agent?.sessionId && <p className="switch-warn">{t('switch.noAgent')}</p>}
+        {agent?.sessionId && targets.length === 0 && <p className="switch-warn">{t('switch.none', { kind: kindName })}</p>}
+        {targets.map((p) => (
+          <button key={p.id} className="switch-row" disabled={!!busy} title={profileHome(p, home)} onClick={() => void pick(p.id)}>
+            <span className="chip-dot" style={{ background: p.color }} />
+            <span className="switch-name">{p.name}</span>
+            {p.id === best && <span className="switch-tag best">{t('switch.best')}</span>}
+            <MiniLimits usage={usage.find((u) => u.profileId === p.id)} />
+            {busy === p.id && <span className="switch-spin" />}
+          </button>
+        ))}
+        {err && <p className="switch-err">{err}</p>}
       </div>
     </Modal>
   )

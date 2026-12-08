@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
-import { Columns2, GripVertical, Maximize2, Minimize2, Rows2, Search, X } from 'lucide-react'
+import { ArrowLeftRight, Columns2, GripVertical, Maximize2, Minimize2, Rows2, Search, X } from 'lucide-react'
 import type { PaneNode, TabState } from '@shared/types'
-import { closePane, focusPane, paneMeta, paneProfile, paneTitle, splitPane, toggleZoomPane, useApp, renamePane, movePaneTo, zoomedPane, type DropZone } from '../store/app'
+import { closePane, focusPane, openOverlay, paneMeta, paneProfile, paneTitle, splitPane, toggleZoomPane, useApp, renamePane, movePaneTo, zoomedPane, type DropZone } from '../store/app'
 import { terms } from '../lib/terms'
 import { paneIds, setSizes } from '../lib/layout'
 import { baseName } from '../lib/format'
@@ -9,20 +9,11 @@ import { t, useLang } from '../lib/i18n'
 import { TerminalPane } from './TerminalPane'
 import { Scene } from './Scene'
 import { effectiveTheme, sceneFor } from '../lib/themes'
-import { endPaneDrag, startPaneDrag, usePaneDrag } from '../lib/paneDrag'
+import { endPaneDrag, startPaneDrag, usePaneDrag, zoneIn } from '../lib/paneDrag'
 import { InlineEdit } from './InlineEdit'
 import { paneStatus, StatusDot } from './bits'
 
-function zoneAt(e: React.DragEvent): DropZone {
-  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  const x = (e.clientX - r.left) / r.width
-  const y = (e.clientY - r.top) / r.height
-  const edge = Math.min(x, 1 - x, y, 1 - y)
-  if (edge > 0.24) return 'center'
-  if (edge === x) return 'left'
-  if (edge === 1 - x) return 'right'
-  return edge === y ? 'top' : 'bottom'
-}
+const zoneAt = (e: React.DragEvent): DropZone => zoneIn((e.currentTarget as HTMLElement).getBoundingClientRect(), e.clientX, e.clientY)
 
 interface Rect {
   x: number
@@ -117,6 +108,7 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
   const status = paneStatus(meta, attention)
   const [editing, setEditing] = useState(false)
   const cwdName = baseName(meta?.agent?.cwd || meta?.cwd, home)
+  const canSwitch = !!meta?.alive && !!meta.agent?.sessionId
   return (
     <div
       className={`pane-header${active ? ' active' : ''}${attention ? ' attention' : ''}${zoomed ? ' zoomed' : ''}`}
@@ -136,7 +128,18 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
     >
       <GripVertical size={12} className="pane-grip" />
       <StatusDot status={status} />
-      {profile && profile.kind !== 'shell' && <span className="pane-header-acc" style={{ color: profile.color }}>{profile.name}</span>}
+      {profile && profile.kind !== 'shell' && (
+        <span
+          className={`pane-header-acc${canSwitch ? ' switchable' : ''}`}
+          style={{ color: profile.color }}
+          title={canSwitch ? t('switch.title') : undefined}
+          onMouseDown={(e) => canSwitch && e.stopPropagation()}
+          onClick={() => canSwitch && openOverlay({ type: 'switchAccount', paneId })}
+        >
+          {profile.name}
+          {canSwitch && <ArrowLeftRight size={10} />}
+        </span>
+      )}
       {editing ? (
         <InlineEdit
           value={title}
@@ -173,6 +176,11 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
         {!zoomed && (
           <button className="icon-btn" title={`${t('pane.zoom')} ⇧⌘↩`} onMouseDown={(e) => e.stopPropagation()} onClick={() => toggleZoomPane(paneId)}>
             <Maximize2 size={13} />
+          </button>
+        )}
+        {canSwitch && (
+          <button className="icon-btn" title={t('switch.title')} onMouseDown={(e) => e.stopPropagation()} onClick={() => openOverlay({ type: 'switchAccount', paneId })}>
+            <ArrowLeftRight size={13} />
           </button>
         )}
         <button className="icon-btn" title={t('pane.splitRight')} onMouseDown={(e) => e.stopPropagation()} onClick={() => splitPane('right', undefined, paneId)}>
@@ -216,6 +224,7 @@ function TabLayer({ tab, visible }: { tab: TabState; visible: boolean }) {
               <div
                 key={`d-${id}`}
                 className="pane-drop"
+                data-drop-pane={id}
                 style={{ left: pct(r.x), top: pct(r.y), width: pct(r.w), height: pct(r.h) }}
                 onDragOver={(e) => {
                   e.preventDefault()

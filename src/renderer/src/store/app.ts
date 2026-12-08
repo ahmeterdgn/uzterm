@@ -1,12 +1,12 @@
 import { create } from 'zustand'
-import type { AccountUsage, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, UpdateState, VaultSession, Workspace, SidebarLayout, PaneNode } from '@shared/types'
+import type { AccountUsage, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, UpdateState, VaultSession, Workspace, SidebarLayout, SideFolder, PaneNode } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import { uz } from '../api'
 import { setLang, t, type UiLang } from '../lib/i18n'
 import { applyUiTheme, effectiveTheme, sceneFor } from '../lib/themes'
 import { grid, paneIds, remove, split, uid, swap as swapPanes } from '../lib/layout'
 import { baseName, clock } from '../lib/format'
-import { profileForHome, resumeAgent, type LaunchSpec } from '../lib/launch'
+import { defaultHome, profileForHome, profileHome, resumeAgent, resumeLaunch, type LaunchSpec } from '../lib/launch'
 import { focusTerminal } from '../lib/terms'
 
 export type View = 'terminal' | 'vault' | 'usage' | 'accounts' | 'settings'
@@ -19,6 +19,7 @@ export type Overlay =
   | { type: 'addAccount' }
   | { type: 'welcome' }
   | { type: 'about' }
+  | { type: 'switchAccount'; paneId: string }
 
 export type Where = 'tab' | 'right' | 'down'
 
@@ -423,6 +424,53 @@ export function closePane(paneId: string | undefined = activePaneId(), force = f
   removePane(paneId)
 }
 
+/** Other accounts a pane's agent conversation could continue on. */
+export function switchTargets(paneId: string, s: AppState = get()): Profile[] {
+  const agent = paneMeta(paneId, s)?.agent
+  if (!agent?.sessionId) return []
+  const here = agent.home || defaultHome(agent.kind, s.home)
+  return s.profiles.filter((p) => p.kind === agent.kind && !p.hidden && profileHome(p, s.home) !== here)
+}
+
+const ipcError = (e: unknown): string => String((e as Error)?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+
+/**
+ * Continues the pane's Claude Code / Codex conversation on another account:
+ * the conversation is copied to that account, the agent stops, and it is
+ * resumed there in the same pane and folder. Resolves to an error message
+ * when nothing was changed.
+ */
+export async function switchAccount(paneId: string, profileId: string): Promise<string | null> {
+  const s = get()
+  const pane = s.panes[paneId]
+  const meta = paneMeta(paneId, s)
+  const agent = meta?.agent
+  const to = profileById(profileId, s)
+  if (!pane || !agent?.sessionId || !to || to.kind !== agent.kind) return t('switch.noAgent')
+  const kind = agent.kind
+  const sessionId = agent.sessionId
+  const from = agent.home || defaultHome(kind, s.home)
+  const toHome = profileHome(to, s.home)
+  const cwd = agent.cwd || meta?.cwd || s.home
+  // Copy once while it runs, so a problem shows before anything stops...
+  try {
+    await uz.agent.handoff(kind, sessionId, from, toHome)
+  } catch (e) {
+    return ipcError(e)
+  }
+  // ...then stop it and copy again, so the other account gets every message.
+  await uz.pty.kill(pane.sessionId).catch(() => undefined)
+  await new Promise((r) => setTimeout(r, 400))
+  await uz.agent.handoff(kind, sessionId, from, toHome).catch(() => undefined)
+  const spec: PaneSpec = { cwd, ...resumeLaunch(get().profiles, kind, sessionId, toHome, s.home) }
+  set((st) => ({
+    panes: st.panes[paneId] ? { ...st.panes, [paneId]: { ...st.panes[paneId], sessionId: uid(), profileId: to.id } } : st.panes,
+    specs: { ...st.specs, [paneId]: spec }
+  }))
+  focusPane(paneId)
+  return null
+}
+
 export function closeTab(tabId: string = get().activeTab, force = false): void {
   const tab = get().tabs.find((t) => t.id === tabId)
   if (!tab) return
@@ -546,24 +594,70 @@ function placeIn<T>(list: T[], item: T, ref?: T, after = false): T[] {
   return out
 }
 
-export function createFolder(name: string, paneId?: string, nearKey?: string): string {
+export function createFolder(name: string, paneId?: string, nearKey?: string, parent?: string): string {
   const id = uid()
   setSidebar((sb) => ({
     ...sb,
-    folders: [...sb.folders.map((f) => ({ ...f, panes: f.panes.filter((p) => p !== paneId) })), { id, name, panes: paneId ? [paneId] : [] }],
+    folders: [...sb.folders.map((f) => ({ ...f, panes: f.panes.filter((p) => p !== paneId) })), { id, name, panes: paneId ? [paneId] : [], parent }],
     order: nearKey ? placeIn(sb.order.includes(nearKey) ? sb.order : [...sb.order, nearKey], folderKey(id), nearKey) : sb.order
   }))
   return id
 }
 
+/** True when folder `id` is `ancestor` or sits somewhere inside it. */
+export function folderWithin(folders: SideFolder[], id: string | undefined, ancestor: string): boolean {
+  const seen = new Set<string>()
+  while (id && !seen.has(id)) {
+    if (id === ancestor) return true
+    seen.add(id)
+    id = folders.find((f) => f.id === id)?.parent
+  }
+  return false
+}
+
+/**
+ * Puts folder `id` inside folder `parent` (or at the top level when null),
+ * after its new siblings. A folder never goes inside itself.
+ */
+export function nestFolder(id: string, parent: string | null, natural: string[]): void {
+  setSidebar((sb) => {
+    if (parent && folderWithin(sb.folders, parent, id)) return sb
+    const known = [...sb.order, ...natural.filter((k) => !sb.order.includes(k))]
+    return {
+      ...sb,
+      folders: sb.folders.map((f) => (f.id === id ? { ...f, parent: parent ?? undefined } : f)),
+      order: placeIn(known, folderKey(id)),
+      collapsed: parent ? sb.collapsed.filter((k) => k !== folderKey(parent)) : sb.collapsed
+    }
+  })
+}
+
+/** Starts a folder holding `target` and then `paneId`, where `target` was. */
+export function folderWith(name: string, target: string, paneId: string, nearKey?: string, parent?: string): string {
+  const id = createFolder(name, target, nearKey, parent)
+  movePane(paneId, id, target, true)
+  return id
+}
 export function renameFolder(id: string, name: string): void {
   if (!name.trim()) return
   setSidebar((sb) => ({ ...sb, folders: sb.folders.map((f) => (f.id === id ? { ...f, name: name.trim() } : f)) }))
 }
 
-/** Removes the folder only; its sessions go back to their project groups. */
+/**
+ * Removes the folder only: what it held moves up to its parent folder, or
+ * back to the project groups at the top level.
+ */
 export function deleteFolder(id: string): void {
-  setSidebar((sb) => ({ ...sb, folders: sb.folders.filter((f) => f.id !== id), order: sb.order.filter((k) => k !== folderKey(id)) }))
+  setSidebar((sb) => {
+    const gone = sb.folders.find((f) => f.id === id)
+    if (!gone) return sb
+    const up = gone.parent && sb.folders.some((f) => f.id === gone.parent) ? gone.parent : undefined
+    const folders = sb.folders
+      .filter((f) => f.id !== id)
+      .map((f) => (f.parent === id ? { ...f, parent: up } : f))
+      .map((f) => (f.id === up ? { ...f, panes: [...f.panes, ...gone.panes.filter((p) => !f.panes.includes(p))] } : f))
+    return { ...sb, folders, order: sb.order.filter((k) => k !== folderKey(id)) }
+  })
 }
 
 export function toggleCollapsed(key: string): void {
@@ -592,11 +686,32 @@ export function movePane(paneId: string, folder: string | null, ref?: string, af
   })
 }
 
-/** Moves a group or folder (by key) before/after another one. */
+/**
+ * Moves a group or folder (by key) before/after another one. A folder takes
+ * the level of the one it lands next to; project groups stay at the top, so
+ * next to a nested folder they go next to its top-level folder instead.
+ */
 export function moveGroup(key: string, ref: string, after: boolean, natural: string[]): void {
   setSidebar((sb) => {
+    const byKey = (k: string) => sb.folders.find((f) => folderKey(f.id) === k)
+    const moving = byKey(key)
+    let refFolder = byKey(ref)
+    if (moving && refFolder && folderWithin(sb.folders, refFolder.id, moving.id)) return sb
+    if (!moving) {
+      // Climb to the top-level folder holding `ref`.
+      const seen = new Set<string>()
+      while (refFolder?.parent && !seen.has(refFolder.id)) {
+        seen.add(refFolder.id)
+        const up = sb.folders.find((f) => f.id === refFolder!.parent)
+        if (!up) break
+        refFolder = up
+        ref = folderKey(up.id)
+      }
+    }
     const known = [...sb.order, ...natural.filter((k) => !sb.order.includes(k))]
-    return { ...sb, order: placeIn(known, key, ref, after) }
+    const parent = refFolder?.parent && sb.folders.some((f) => f.id === refFolder!.parent) ? refFolder.parent : undefined
+    const folders = moving ? sb.folders.map((f) => (f === moving ? { ...f, parent } : f)) : sb.folders
+    return { ...sb, folders, order: placeIn(known, key, ref, after) }
   })
 }
 

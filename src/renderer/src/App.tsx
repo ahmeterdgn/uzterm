@@ -29,7 +29,7 @@ import { Workspace } from './components/Workspace'
 import { StatusBar } from './components/StatusBar'
 import { NewAgentDialog } from './components/NewAgentDialog'
 import { CommandPalette } from './components/CommandPalette'
-import { AboutDialog, ConfirmDialog, RenameDialog, Welcome } from './components/Dialogs'
+import { AboutDialog, ConfirmDialog, RenameDialog, Welcome, SwitchAccountDialog } from './components/Dialogs'
 import { Logo } from './components/Logo'
 import { VaultView } from './views/VaultView'
 import { UsageView } from './views/UsageView'
@@ -166,6 +166,8 @@ function Overlays() {
       return <Welcome />
     case 'about':
       return <AboutDialog />
+    case 'switchAccount':
+      return <SwitchAccountDialog paneId={overlay.paneId} />
   }
 }
 

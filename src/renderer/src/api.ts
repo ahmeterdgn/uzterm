@@ -44,6 +44,10 @@ export interface Uz {
     onMeta(cb: (id: string, meta: SessionMeta) => void): Off
     onExit(cb: (id: string, code: number) => void): Off
   }
+  agent: {
+    /** Copies a conversation from one account's config dir to another's so that account can resume it. */
+    handoff(kind: 'claude' | 'codex', sessionId: string, from: string, to: string): Promise<string>
+  }
   daemon: {
     status(): Promise<DaemonStatus>
     restart(): Promise<void>
@@ -92,6 +96,8 @@ export interface Uz {
     badge(n: number): Promise<void>
     bounce(): Promise<void>
     clipboardImageOnly(): Promise<boolean>
+    /** Saves the clipboard image as a PNG and returns its path, or null when there is none. */
+    clipboardImageFile(): Promise<string | null>
     copy(text: string): Promise<void>
     tools(): Promise<{ claude: boolean; codex: boolean }>
     quitStop(): Promise<void>

@@ -25,3 +25,11 @@ export function shellQuote(s: string): string {
   if (/^[\w@%+=:,./-]+$/.test(s)) return s
   return `'${s.replace(/'/g, `'\\''`)}'`
 }
+
+/**
+ * Backslash-escape a path the way macOS Terminal does when a file is dropped
+ * on it: what Claude Code, Codex and shells all expect from a drop or paste.
+ */
+export function escapePath(s: string): string {
+  return s.replace(/[^\p{L}\p{N}_\-./,:@+=%]/gu, '\\$&')
+}

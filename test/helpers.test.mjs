@@ -1,9 +1,12 @@
 // Unit tests of the pure helpers, straight from the TypeScript sources.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { split, remove, paneIds, setSizes } from '../src/renderer/src/lib/layout.ts'
 import { newAgentLaunch, resumeLaunch, bestProfile } from '../src/renderer/src/lib/launch.ts'
-import { shellQuote, LineSplitter } from '../src/shared/lines.ts'
+import { shellQuote, escapePath, LineSplitter } from '../src/shared/lines.ts'
 import { parseClaudeUsage } from '../src/main/usage.ts'
 import { rcCommands, slugify, claudeKeychainService, mergeProfiles } from '../src/main/profiles.ts'
 
@@ -35,6 +38,14 @@ test('layout: setSizes updates one split by id', () => {
   const root = split({ type: 'pane', id: 'a' }, 'a', 'b', 'row')
   const next = setSizes(root, root.id, [70, 30])
   assert.deepEqual(next.sizes, [70, 30])
+})
+
+test('escapePath escapes like a macOS Terminal drop', () => {
+  assert.equal(escapePath('/Users/a/shot.png'), '/Users/a/shot.png')
+  assert.equal(escapePath('/Users/a/Screen Shot (2).png'), '/Users/a/Screen\\ Shot\\ \\(2\\).png')
+  assert.equal(escapePath("/tmp/it's"), "/tmp/it\\'s")
+  assert.equal(escapePath('/tmp/görsel ğ.png'), '/tmp/görsel\\ ğ.png')
+  assert.equal(escapePath('~/x'), '\\~/x')
 })
 
 test('shellQuote quotes only when needed', () => {
@@ -160,4 +171,33 @@ test('shell helpers are not foreground programs', async () => {
   assert.equal(agentKindOf('vim claude.md'), null)
   assert.equal(programName('node /a/b/server.js --port 3'), 'node server.js')
   assert.equal(programName('-zsh'), 'zsh')
+})
+
+test('handoff copies a Claude conversation to the other account, side folder too', async () => {
+  const { handoff } = await import('../src/main/handoff.ts')
+  const root = fs.mkdtempSync(join(tmpdir(), 'uz-handoff-'))
+  const a = join(root, 'a')
+  const b = join(root, 'b')
+  const proj = join(a, 'projects', '-Users-me-app')
+  fs.mkdirSync(join(proj, 'abc-123', 'subagents'), { recursive: true })
+  fs.writeFileSync(join(proj, 'abc-123.jsonl'), '{"x":1}\n')
+  fs.writeFileSync(join(proj, 'abc-123', 'subagents', 's.jsonl'), 'y')
+  const dst = await handoff('claude', 'abc-123', a, b)
+  assert.equal(dst, join(b, 'projects', '-Users-me-app', 'abc-123.jsonl'))
+  assert.equal(fs.readFileSync(dst, 'utf8'), '{"x":1}\n')
+  assert.equal(fs.readFileSync(join(b, 'projects', '-Users-me-app', 'abc-123', 'subagents', 's.jsonl'), 'utf8'), 'y')
+  await assert.rejects(handoff('claude', 'nope', a, b), /not found/)
+  await assert.rejects(handoff('claude', '../x', a, b), /bad session id/)
+  fs.rmSync(root, { recursive: true, force: true })
+})
+
+test('handoff finds a Codex rollout by id', async () => {
+  const { handoff } = await import('../src/main/handoff.ts')
+  const root = fs.mkdtempSync(join(tmpdir(), 'uz-handoff-'))
+  const day = join(root, 'a', 'sessions', '2026', '12', '08')
+  fs.mkdirSync(day, { recursive: true })
+  fs.writeFileSync(join(day, 'rollout-2026-12-08T10-00-00-0199-aaaa.jsonl'), 'z')
+  const dst = await handoff('codex', '0199-aaaa', join(root, 'a'), join(root, 'b'))
+  assert.equal(dst, join(root, 'b', 'sessions', '2026', '12', '08', 'rollout-2026-12-08T10-00-00-0199-aaaa.jsonl'))
+  fs.rmSync(root, { recursive: true, force: true })
 })

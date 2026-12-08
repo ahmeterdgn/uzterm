@@ -6,7 +6,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { SearchAddon } from '@xterm/addon-search'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import '@xterm/xterm/css/xterm.css'
-import { shellQuote } from '@shared/lines'
+import { escapePath } from '@shared/lines'
 import type { AttachReply } from '@shared/protocol'
 import { uz } from '../api'
 import { createOptions, focusPane, sessionCreated, useApp } from '../store/app'
@@ -138,18 +138,30 @@ export function TerminalPane({ paneId, visible, active }: Props) {
       return true
     })
 
-    // Image on the clipboard but no text: let Claude Code read the image itself (Ctrl+V).
+    // Files copied in Finder paste as their paths. An image with no text (a
+    // screenshot) is saved to a file and its path pasted: Claude Code and
+    // Codex attach a pasted image path, and a shell gets something useful too.
     term.textarea?.addEventListener(
       'paste',
       (ev) => {
         const dt = ev.clipboardData
         if (!dt) return
+        const paths = [...dt.files].map((f) => uz.app.pathForFile(f)).filter(Boolean)
+        if (paths.length) {
+          ev.preventDefault()
+          ev.stopImmediatePropagation()
+          term.paste(paths.map(escapePath).join(' ') + ' ')
+          return
+        }
         const text = dt.getData('text/plain')
         const image = [...dt.items].some((i) => i.type.startsWith('image/'))
         if (!text && image) {
           ev.preventDefault()
           ev.stopImmediatePropagation()
-          input('\x16')
+          void uz.app.clipboardImageFile().then((file) => {
+            if (file) term.paste(escapePath(file) + ' ')
+            else input('\x16') // let the program read the clipboard itself (Ctrl+V)
+          })
         }
       },
       true
@@ -307,13 +319,16 @@ export function TerminalPane({ paneId, visible, active }: Props) {
     handle.current?.term.focus()
   }
 
+  // Dropped files go in as a paste, so Claude Code and Codex see them as
+  // attachments (bracketed paste) rather than typed text.
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault()
-    const files = [...e.dataTransfer.files]
-    if (!files.length || !sessionId) return
-    const p = files.map((f) => shellQuote(uz.app.pathForFile(f))).join(' ')
-    uz.pty.input(sessionId, p + ' ')
-    handle.current?.term.focus()
+    const paths = [...e.dataTransfer.files].map((f) => uz.app.pathForFile(f)).filter(Boolean)
+    const h = handle.current
+    if (!paths.length || !h || !sessionId) return
+    focusPane(paneId)
+    h.term.paste(paths.map(escapePath).join(' ') + ' ')
+    h.term.focus()
   }
 
   return (
@@ -322,7 +337,10 @@ export function TerminalPane({ paneId, visible, active }: Props) {
       onMouseDown={() => {
         if (!active) focusPane(paneId)
       }}
-      onDragOver={(e) => e.preventDefault()}
+      onDragOver={(e) => {
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+      }}
       onDrop={onDrop}
     >
       <div className="term-host" ref={host} />

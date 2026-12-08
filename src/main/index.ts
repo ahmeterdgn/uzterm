@@ -1,7 +1,8 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, Notification, screen, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, nativeTheme, net, Notification, screen, shell, systemPreferences } from 'electron'
 import fs from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
+import { handoff, type HandoffKind } from './handoff'
 import { paths, expandTilde } from '../shared/paths'
 import type { AttachReply, ListReply } from '../shared/protocol'
 import { DEFAULT_SETTINGS, LIGHT_THEME_IDS, type AccountUsage, type CreateSessionOptions, type Profile, type RecentProject, type SessionMeta, type Settings, type Workspace } from '../shared/types'
@@ -288,6 +289,7 @@ function registerIpc(): void {
     }
   })
   handle('pty:list', () => daemon.request<ListReply>({ t: 'list' }))
+  handle('agent:handoff', (kind: HandoffKind, sessionId: string, from: string, to: string) => handoff(kind, sessionId, from, to))
   handle('pty:kill', (id: string) => daemon.request<boolean>({ t: 'kill', id }))
   handle('pty:signal', (id: string, action: 'renice' | 'interrupt') => daemon.request<boolean>({ t: 'signal', id, action }))
   ipcMain.on('pty:input', (_e, id: string, d: string) => daemon.send({ t: 'input', id, d }))
@@ -451,6 +453,31 @@ function registerIpc(): void {
   handle('app:clipboardImageOnly', async () => {
     if (await clipboard.readText()) return false
     return (await clipboard.has('image/png')) || (await clipboard.has('image/tiff'))
+  })
+  handle('app:clipboardImageFile', async () => {
+    let png: Buffer | null = null
+    for (const item of await clipboard.read()) {
+      const type = item.types.includes('image/png') ? 'image/png' : item.types.find((t) => t.startsWith('image/'))
+      if (!type) continue
+      const buf = Buffer.from(await ((await item.getType(type)) as Blob).arrayBuffer())
+      png = type === 'image/png' ? buf : nativeImage.createFromBuffer(buf).toPNG()
+      if (png.length) break
+      png = null
+    }
+    if (!png) return null
+    const dir = join(tmpdir(), 'uzterm-paste')
+    await fs.promises.mkdir(dir, { recursive: true })
+    // Pasted images only need to live as long as the prompt that uses them.
+    const old = Date.now() - 3 * 86400_000
+    for (const f of await fs.promises.readdir(dir).catch(() => [] as string[])) {
+      const p = join(dir, f)
+      const st = await fs.promises.stat(p).catch(() => null)
+      if (st && st.mtimeMs < old) await fs.promises.rm(p, { force: true }).catch(() => {})
+    }
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
+    const file = join(dir, `image-${stamp}-${Math.random().toString(36).slice(2, 6)}.png`)
+    await fs.promises.writeFile(file, png)
+    return file
   })
   handle('app:copy', (text: string) => clipboard.writeText(text))
   handle('app:tools', async () => ({ claude: await commandExists('claude'), codex: await commandExists('codex') }))

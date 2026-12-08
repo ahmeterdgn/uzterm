@@ -33,6 +33,7 @@ function Tab({ tab, index, active }: { tab: TabState; index: number; active: boo
   return (
     <div
       className={`tab${active ? ' active' : ''}${over ? ' drop' : ''}`}
+      data-tab-id={tab.id}
       draggable={!editing}
       onDragStart={(e) => e.dataTransfer.setData('text/uzterm-tab', String(index))}
       onDragOver={(e) => {

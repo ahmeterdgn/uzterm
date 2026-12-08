@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { uz } from '../api'
 import { SideVersion, UpdateCard } from './UpdateCard'
 import { Archive, ChevronRight, Folder, FolderClosed, FolderPlus, Gauge, LayoutGrid, Plus, Settings as Cog, SquareTerminal, Users, X } from 'lucide-react'
@@ -8,10 +8,14 @@ import {
   deleteFolder,
   focusPane,
   folderKey,
+  folderWith,
+  folderWithin,
   gatherPanes,
   gatherProject,
   moveGroup,
   movePane,
+  movePaneTo,
+  nestFolder,
   openOverlay,
   openTab,
   paneCwd,
@@ -22,7 +26,9 @@ import {
   renameFolder,
   renameGroup,
   renamePane,
+  selectTab,
   setView,
+  tabOfPane,
   toggleCollapsed,
   useApp,
   type View
@@ -32,11 +38,12 @@ import { baseName, tildify } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
 import { Logo, Wordmark } from './Logo'
 import { InlineEdit } from './InlineEdit'
-import { endPaneDrag, startPaneDrag } from '../lib/paneDrag'
+import { endPaneDrag, startPaneDrag, usePaneDrag, zoneIn } from '../lib/paneDrag'
 import { MiniLimits, paneStatus, StatusDot, statusText, Kbd } from './bits'
 
 type DragItem = { type: 'pane'; id: string } | { type: 'group'; key: string }
-type DropAt = { key: string; pos: 'before' | 'after' | 'into' }
+/** `merge` starts a folder with the row under it; key `new` is the new-folder button, `root` the empty sidebar. */
+type DropAt = { key: string; pos: 'before' | 'after' | 'into' | 'merge' | 'out' }
 
 interface Group {
   key: string
@@ -44,19 +51,20 @@ interface Group {
   name: string
   folderId?: string
   cwd?: string
+  /** Sessions right in this group. */
   ids: string[]
+  /** Folders inside this one, in order. */
+  children: Group[]
+  /** Every session in this group and the folders inside it. */
+  all: string[]
+  parentKey?: string
 }
 
 interface DnD {
-  drag: React.MutableRefObject<DragItem | null>
+  /** Key of what is being dragged: `p:<pane>` or a group key. */
+  dragging: string | null
   drop: DropAt | null
-  setDrop: (d: DropAt | null) => void
-  end: () => void
-}
-
-const half = (e: React.DragEvent): 'before' | 'after' => {
-  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  return e.clientY < r.top + r.height / 2 ? 'before' : 'after'
+  begin: (e: React.PointerEvent, item: DragItem, label: string) => void
 }
 
 /** A pane may join a project group only if it really is in that folder on disk. */
@@ -64,7 +72,12 @@ function accepts(g: Group, paneId: string): boolean {
   return g.kind === 'folder' || paneCwd(paneId) === g.cwd
 }
 
-function PaneRow({ paneId, active, group, dnd }: { paneId: string; active: boolean; group: Group; dnd: DnD }) {
+const frac = (el: Element, y: number): number => {
+  const r = el.getBoundingClientRect()
+  return (y - r.top) / r.height
+}
+
+function PaneRow({ paneId, active, group, depth, dnd }: { paneId: string; active: boolean; group: Group; depth: number; dnd: DnD }) {
   const meta = useApp((s) => paneMeta(paneId, s))
   const attention = useApp((s) => !!s.attention[paneId])
   const title = useApp((s) => paneTitle(paneId, s))
@@ -74,41 +87,16 @@ function PaneRow({ paneId, active, group, dnd }: { paneId: string; active: boole
   const [editing, setEditing] = useState(false)
   const key = `p:${paneId}`
   const dropCls = dnd.drop?.key === key ? ` drop-${dnd.drop.pos}` : ''
-  const dragging = dnd.drag.current?.type === 'pane' && dnd.drag.current.id === paneId
   return (
     <div
-      className={`side-row${active ? ' active' : ''}${attention ? ' attention' : ''}${dropCls}${dragging ? ' dragging' : ''}`}
-      draggable={!editing}
-      onDragStart={(e) => {
-        dnd.drag.current = { type: 'pane', id: paneId }
-        e.dataTransfer.effectAllowed = 'move'
-        e.dataTransfer.setData('text/uzterm-pane', paneId)
-        // Also droppable onto the terminals, to place it next to one.
-        startPaneDrag(paneId)
-      }}
-      onDragEnd={() => {
-        dnd.end()
-        endPaneDrag()
-      }}
-      onDragOver={(e) => {
-        const d = dnd.drag.current
-        if (d?.type !== 'pane' || d.id === paneId || !accepts(group, d.id)) return
-        e.preventDefault()
-        e.stopPropagation()
-        const pos = half(e)
-        if (dnd.drop?.key !== key || dnd.drop.pos !== pos) dnd.setDrop({ key, pos })
-      }}
-      onDrop={(e) => {
-        const d = dnd.drag.current
-        if (d?.type !== 'pane') return
-        e.preventDefault()
-        e.stopPropagation()
-        movePane(d.id, group.folderId ?? null, paneId, half(e) === 'after')
-        dnd.end()
-      }}
+      className={`side-row${active ? ' active' : ''}${attention ? ' attention' : ''}${dropCls}${dnd.dragging === key ? ' dragging' : ''}`}
+      style={{ '--depth': depth } as React.CSSProperties}
+      data-side-row={paneId}
+      data-group={group.key}
+      onPointerDown={(e) => !editing && dnd.begin(e, { type: 'pane', id: paneId }, title)}
       onClick={() => focusPane(paneId)}
       onDoubleClick={() => setEditing(true)}
-      title={`${title}\n${statusText(status, meta)}${meta?.agent?.sessionId ? `\n${meta.agent.sessionId}` : ''}`}
+      title={`${title}\n${statusText(status, meta)}${meta?.agent?.sessionId ? `\n${meta.agent.sessionId}` : ''}\n${t('sidebar.rowHint')}`}
     >
       <StatusDot status={status} />
       {editing ? (
@@ -123,6 +111,7 @@ function PaneRow({ paneId, active, group, dnd }: { paneId: string; active: boole
       ) : (
         <span className="side-row-title">{title}</span>
       )}
+      {dnd.drop?.key === key && dnd.drop.pos === 'merge' && <span className="side-row-merge">{t('sidebar.drop.merge')}</span>}
       {profile && profile.kind !== 'shell' && !editing && (
         <span className="side-row-acc" style={{ color: profile.color }}>
           {profile.name}
@@ -142,54 +131,32 @@ function PaneRow({ paneId, active, group, dnd }: { paneId: string; active: boole
   )
 }
 
-function GroupView({ g, natural, activePane, dnd, editing, setEditing }: { g: Group; natural: string[]; activePane?: string; dnd: DnD; editing: string | null; setEditing: (id: string | null) => void }) {
+function GroupView({ g, depth, activePane, dnd, editing, setEditing }: { g: Group; depth: number; activePane?: string; dnd: DnD; editing: string | null; setEditing: (id: string | null) => void }) {
   const home = useApp((s) => s.home)
   const view = useApp((s) => s.view)
   const collapsed = useApp((s) => s.sidebar.collapsed.includes(g.key))
-  const attention = useApp((s) => g.ids.some((id) => s.attention[id]))
+  const attention = useApp((s) => g.all.some((id) => s.attention[id]))
   const isEditing = editing === g.key
-  const shownName = g.name
   const dropCls = dnd.drop?.key === g.key ? ` drop-${dnd.drop.pos}` : ''
+  const newSubfolder = () => {
+    const id = createFolder(t('sidebar.folderName'), undefined, undefined, g.folderId)
+    if (collapsed) toggleCollapsed(g.key)
+    setEditing(folderKey(id))
+  }
   return (
-    <div className={`side-group ${g.kind}`}>
+    <div className={`side-group ${g.kind}${depth ? ' nested' : ''}${dnd.dragging === g.key ? ' dragging' : ''}`} style={{ '--depth': depth } as React.CSSProperties}>
       <div
         className={`side-group-head${dropCls}${collapsed && attention ? ' attention' : ''}`}
         title={g.kind === 'project' ? `${tildify(g.cwd!, home)}\n${t('sidebar.folderHint')}` : t('sidebar.folderHint')}
-        draggable={!isEditing}
-        onDragStart={(e) => {
-          dnd.drag.current = { type: 'group', key: g.key }
-          e.dataTransfer.effectAllowed = 'move'
-          e.dataTransfer.setData('text/uzterm-group', g.key)
-        }}
-        onDragEnd={dnd.end}
-        onDragOver={(e) => {
-          const d = dnd.drag.current
-          if (!d) return
-          if (d.type === 'pane') {
-            if (!accepts(g, d.id) || g.ids.includes(d.id)) return
-            e.preventDefault()
-            if (dnd.drop?.key !== g.key || dnd.drop.pos !== 'into') dnd.setDrop({ key: g.key, pos: 'into' })
-          } else if (d.key !== g.key) {
-            e.preventDefault()
-            const pos = half(e)
-            if (dnd.drop?.key !== g.key || dnd.drop.pos !== pos) dnd.setDrop({ key: g.key, pos })
-          }
-        }}
-        onDrop={(e) => {
-          const d = dnd.drag.current
-          if (!d) return
-          e.preventDefault()
-          if (d.type === 'pane') movePane(d.id, g.folderId ?? null)
-          else moveGroup(d.key, g.key, half(e) === 'after', natural)
-          dnd.end()
-        }}
+        data-side-head={g.key}
+        onPointerDown={(e) => !isEditing && dnd.begin(e, { type: 'group', key: g.key }, g.name)}
         onClick={() => !isEditing && toggleCollapsed(g.key)}
       >
         <ChevronRight size={12} className={`chev${collapsed ? '' : ' open'}`} />
         {g.kind === 'folder' ? <FolderClosed size={13} className="folder-ico" /> : <Folder size={13} />}
         {isEditing ? (
           <InlineEdit
-            value={shownName}
+            value={g.name}
             className="side-edit"
             onDone={(v) => {
               setEditing(null)
@@ -206,20 +173,25 @@ function GroupView({ g, natural, activePane, dnd, editing, setEditing }: { g: Gr
               setEditing(g.key)
             }}
           >
-            {shownName}
+            {g.name}
           </span>
         )}
-        <span className="side-group-count">{g.ids.length}</span>
+        <span className="side-group-count">{g.all.length}</span>
         <span className="side-group-actions" onClick={(e) => e.stopPropagation()}>
-          {g.ids.length > 1 && (
-            <button className="icon-btn" title={t('sidebar.gridHere')} onClick={() => (g.kind === 'project' ? gatherProject(g.cwd!) : gatherPanes(g.ids, g.name))}>
+          {g.all.length > 1 && (
+            <button className="icon-btn" title={t('sidebar.gridHere')} onClick={() => (g.kind === 'project' ? gatherProject(g.cwd!) : gatherPanes(g.all, g.name))}>
               <LayoutGrid size={12} />
+            </button>
+          )}
+          {g.kind === 'folder' && (
+            <button className="icon-btn" title={t('sidebar.subfolder')} onClick={newSubfolder}>
+              <FolderPlus size={12} />
             </button>
           )}
           <button
             className="icon-btn"
             title={t('sidebar.addHere')}
-            onClick={() => openOverlay({ type: 'newAgent', cwd: g.cwd || (g.ids[0] ? paneCwd(g.ids[0]) : undefined), folder: g.folderId })}
+            onClick={() => openOverlay({ type: 'newAgent', cwd: g.cwd || (g.all[0] ? paneCwd(g.all[0]) : undefined), folder: g.folderId })}
           >
             <Plus size={13} />
           </button>
@@ -232,25 +204,14 @@ function GroupView({ g, natural, activePane, dnd, editing, setEditing }: { g: Gr
       </div>
       {!collapsed && (
         <>
-          {g.ids.map((id) => (
-            <PaneRow key={id} paneId={id} active={id === activePane && view === 'terminal'} group={g} dnd={dnd} />
+          {g.children.map((c) => (
+            <GroupView key={c.key} g={c} depth={depth + 1} activePane={activePane} dnd={dnd} editing={editing} setEditing={setEditing} />
           ))}
-          {g.kind === 'folder' && g.ids.length === 0 && (
-            <div
-              className={`side-folder-empty${dnd.drop?.key === g.key ? ' drop-into' : ''}`}
-              onDragOver={(e) => {
-                if (dnd.drag.current?.type !== 'pane') return
-                e.preventDefault()
-                if (dnd.drop?.key !== g.key) dnd.setDrop({ key: g.key, pos: 'into' })
-              }}
-              onDrop={(e) => {
-                const d = dnd.drag.current
-                if (d?.type !== 'pane') return
-                e.preventDefault()
-                movePane(d.id, g.folderId!)
-                dnd.end()
-              }}
-            >
+          {g.ids.map((id) => (
+            <PaneRow key={id} paneId={id} active={id === activePane && view === 'terminal'} group={g} depth={depth} dnd={dnd} />
+          ))}
+          {g.kind === 'folder' && g.ids.length === 0 && g.children.length === 0 && (
+            <div className={`side-folder-empty${dnd.drop?.key === g.key ? ' drop-into' : ''}`} data-side-empty={g.key}>
               {t('sidebar.dropHere')}
             </div>
           )}
@@ -258,6 +219,15 @@ function GroupView({ g, natural, activePane, dnd, editing, setEditing }: { g: Gr
       )}
     </div>
   )
+}
+
+interface Landing {
+  at: DropAt | null
+  /** Over a terminal: where the dragged pane would go. */
+  pane?: { target: string; zone: 'center' | 'left' | 'right' | 'top' | 'bottom' }
+  /** Over a tab: held there, it opens. */
+  tab?: string
+  run?: () => void
 }
 
 export function Sidebar() {
@@ -273,49 +243,53 @@ export function Sidebar() {
   const sidebar = useApp((s) => s.sidebar)
   const activePane = tabs.find((t) => t.id === activeTab)?.activePane
 
-  const drag = useRef<DragItem | null>(null)
+  const [dragging, setDragging] = useState<string | null>(null)
   const [drop, setDrop] = useState<DropAt | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
-  const [newOver, setNewOver] = useState(false)
-  const end = () => {
-    drag.current = null
-    setDrop(null)
-    setNewOver(false)
-  }
-  const dnd: DnD = { drag, drop, setDrop, end }
-  // A row that moves to another folder is re-created mid-drag and never gets
-  // its dragend; finish from the window instead.
-  useEffect(() => {
-    const done = () =>
-      setTimeout(() => {
-        drag.current = null
-        setDrop(null)
-        setNewOver(false)
-      }, 0)
-    window.addEventListener('drop', done, true)
-    window.addEventListener('dragend', done, true)
-    return () => {
-      window.removeEventListener('drop', done, true)
-      window.removeEventListener('dragend', done, true)
-    }
-  }, [])
+  const scroller = useRef<HTMLDivElement>(null)
 
-  // Folders the user made, then project groups (by working directory) for
-  // everything else; both in the order the user dragged them into.
-  const { groups, natural } = useMemo(() => {
+  // Folders the user made (inside one another), then project groups (by
+  // working directory) for everything else; all in the order the user
+  // dragged them into.
+  const { groups, natural, index } = useMemo(() => {
     const st = useApp.getState()
     const all: string[] = []
     for (const tab of tabs) for (const id of paneIds(tab.root)) if (panes[id]) all.push(id)
+    const orank = new Map(sidebar.order.map((k, i) => [k, i]))
+    const sortGroups = (list: Group[]) =>
+      list
+        .map((g, i) => ({ g, r: orank.get(g.key) ?? 1e6 + i }))
+        .sort((a, b) => a.r - b.r)
+        .map((x) => x.g)
+
     const inFolder = new Set<string>()
-    const folders: Group[] = sidebar.folders.map((f) => {
-      const ids = f.panes.filter((p) => panes[p])
+    const folderGroups = new Map<string, Group>()
+    for (const f of sidebar.folders) {
+      const ids = f.panes.filter((p) => panes[p] && !inFolder.has(p))
       ids.forEach((p) => inFolder.add(p))
-      return { key: folderKey(f.id), kind: 'folder', name: f.name, folderId: f.id, ids }
-    })
-    const rank = new Map(sidebar.paneOrder.map((p, i) => [p, i]))
+      folderGroups.set(f.id, { key: folderKey(f.id), kind: 'folder', name: f.name, folderId: f.id, ids, children: [], all: [] })
+    }
+    // Hang each folder under its parent; a missing parent or a loop puts it at the top.
+    const tops: Group[] = []
+    for (const f of sidebar.folders) {
+      const g = folderGroups.get(f.id)!
+      const parent = f.parent ? folderGroups.get(f.parent) : undefined
+      if (parent && !folderWithin(sidebar.folders, f.parent, f.id)) {
+        parent.children.push(g)
+        g.parentKey = parent.key
+      } else tops.push(g)
+    }
+    const fill = (g: Group): string[] => {
+      g.children = sortGroups(g.children)
+      g.all = [...g.children.flatMap(fill), ...g.ids]
+      return g.all
+    }
+    tops.forEach(fill)
+
+    const prank = new Map(sidebar.paneOrder.map((p, i) => [p, i]))
     const loose = all
       .filter((p) => !inFolder.has(p))
-      .map((p, i) => ({ p, r: rank.get(p) ?? 1e6 + i }))
+      .map((p, i) => ({ p, r: prank.get(p) ?? 1e6 + i }))
       .sort((a, b) => a.r - b.r)
       .map((x) => x.p)
     const byCwd = new Map<string, string[]>()
@@ -327,23 +301,228 @@ export function Sidebar() {
     }
     const projects: Group[] = [...byCwd.entries()].map(([cwd, ids]) => {
       const key = projectKey(cwd)
-      return { key, kind: 'project', name: sidebar.names?.[key] || baseName(cwd, st.home), cwd, ids }
+      return { key, kind: 'project', name: sidebar.names?.[key] || baseName(cwd, st.home), cwd, ids, children: [], all: ids }
     })
-    const naturalList = [...folders, ...projects]
-    const orank = new Map(sidebar.order.map((k, i) => [k, i]))
-    const sorted = naturalList
-      .map((g, i) => ({ g, r: orank.get(g.key) ?? 1e6 + i }))
-      .sort((a, b) => a.r - b.r)
-      .map((x) => x.g)
-    return { groups: sorted, natural: naturalList.map((g) => g.key) }
+    const index = new Map<string, Group>()
+    for (const g of [...folderGroups.values(), ...projects]) index.set(g.key, g)
+    return {
+      groups: sortGroups([...tops, ...projects]),
+      natural: [...folderGroups.values(), ...projects].map((g) => g.key),
+      index
+    }
     // metas changes move panes between projects when they cd.
   }, [tabs, panes, metas, sidebar])
 
+  const latest = useRef({ index, natural, groups })
+  latest.current = { index, natural, groups }
+
+  /** The top-level group holding `key`. */
+  const topOf = (key: string): Group | undefined => {
+    let g = latest.current.index.get(key)
+    const seen = new Set<string>()
+    while (g?.parentKey && !seen.has(g.key)) {
+      seen.add(g.key)
+      g = latest.current.index.get(g.parentKey) ?? g
+    }
+    return g
+  }
+
   const newFolder = (paneId?: string) => {
-    const near = paneId ? groups.find((g) => g.ids.includes(paneId))?.key : groups[0]?.key
+    const { index: idx, groups: gs } = latest.current
+    const home = paneId ? [...idx.values()].find((g) => g.ids.includes(paneId))?.key : undefined
+    const near = home ? topOf(home)?.key : gs[0]?.key
     const id = createFolder(t('sidebar.folderName'), paneId, near)
     setEditing(folderKey(id))
   }
+
+  /** What dropping `item` at this point would do. */
+  const land = (item: DragItem, x: number, y: number): Landing => {
+    const { index: idx, natural: nat } = latest.current
+    const el = document.elementFromPoint(x, y)
+    if (!el) return { at: null }
+    const row = el.closest<HTMLElement>('[data-side-row]')
+    const head = el.closest<HTMLElement>('[data-side-head]')
+    const empty = el.closest<HTMLElement>('[data-side-empty]')
+
+    if (item.type === 'pane') {
+      const p = item.id
+      const inFolder = [...idx.values()].some((g) => g.kind === 'folder' && g.ids.includes(p))
+      if (row) {
+        const q = row.dataset.sideRow!
+        const g = idx.get(row.dataset.group!)
+        if (q === p || !g) return { at: null }
+        const f = frac(row, y)
+        const key = `p:${q}`
+        if (g.kind === 'folder') {
+          const after = f >= 0.5
+          return { at: { key, pos: after ? 'after' : 'before' }, run: () => movePane(p, g.folderId!, q, after) }
+        }
+        const same = accepts(g, p)
+        if (same && (f < 0.3 || f > 0.7)) {
+          const after = f > 0.7
+          return { at: { key, pos: after ? 'after' : 'before' }, run: () => movePane(p, null, q, after) }
+        }
+        return {
+          at: { key, pos: 'merge' },
+          run: () => setEditing(folderKey(folderWith(t('sidebar.folderName'), q, p, g.key)))
+        }
+      }
+      const target = head ?? empty
+      if (target) {
+        const g = idx.get(target.dataset.sideHead ?? target.dataset.sideEmpty!)
+        if (!g || g.ids.includes(p) || !accepts(g, p)) return { at: null }
+        return { at: { key: g.key, pos: 'into' }, run: () => movePane(p, g.folderId ?? null) }
+      }
+      if (el.closest('[data-side-new]')) return { at: { key: 'new', pos: 'into' }, run: () => newFolder(p) }
+      const over = el.closest<HTMLElement>('[data-drop-pane]')
+      if (over) {
+        const target = over.dataset.dropPane!
+        const zone = zoneIn(over.getBoundingClientRect(), x, y)
+        return { at: null, pane: { target, zone }, run: () => movePaneTo(p, target, zone) }
+      }
+      const tabEl = el.closest<HTMLElement>('[data-tab-id]')
+      if (tabEl) {
+        const tab = useApp.getState().tabs.find((tb) => tb.id === tabEl.dataset.tabId)
+        if (!tab || tabOfPane(p)?.id === tab.id) return { at: null, tab: tab?.id }
+        return { at: null, tab: tab.id, run: () => movePaneTo(p, tab.activePane, 'right') }
+      }
+      if (el.closest('.sidebar-scroll') && inFolder) return { at: { key: 'root', pos: 'out' }, run: () => movePane(p, null) }
+      return { at: null }
+    }
+
+    const moving = idx.get(item.key)
+    if (!moving) return { at: null }
+    const isFolder = moving.kind === 'folder'
+    const inside = (g: Group) => isFolder && g.kind === 'folder' && folderWithin(useApp.getState().sidebar.folders, g.folderId, moving.folderId!)
+    if (head) {
+      let g = idx.get(head.dataset.sideHead!)
+      if (!g) return { at: null }
+      if (!isFolder) g = topOf(g.key) ?? g
+      if (g.key === moving.key || inside(g)) return { at: null }
+      const f = frac(head, y)
+      if (isFolder && g.kind === 'folder' && f >= 0.25 && f <= 0.75) {
+        const parent = g.folderId!
+        return { at: { key: g.key, pos: 'into' }, run: () => nestFolder(moving.folderId!, parent, nat) }
+      }
+      const after = f >= 0.5
+      const ref = g.key
+      return { at: { key: ref, pos: after ? 'after' : 'before' }, run: () => moveGroup(moving.key, ref, after, nat) }
+    }
+    const holder = row ? idx.get(row.dataset.group!) : empty ? idx.get(empty.dataset.sideEmpty!) : undefined
+    if (holder) {
+      if (!isFolder || holder.kind !== 'folder' || holder.key === moving.key || inside(holder) || holder.key === moving.parentKey) return { at: null }
+      return { at: { key: holder.key, pos: 'into' }, run: () => nestFolder(moving.folderId!, holder.folderId!, nat) }
+    }
+    if (el.closest('.sidebar-scroll') && isFolder && moving.parentKey) {
+      return { at: { key: 'root', pos: 'out' }, run: () => nestFolder(moving.folderId!, null, nat) }
+    }
+    return { at: null }
+  }
+
+  // Sidebar drags run on pointer events: HTML drag and drop in Electron gives
+  // up when the page changes under it (as the drop zones over the terminals
+  // appear) and can't tell a folder from what's inside it.
+  const begin = (e: React.PointerEvent, item: DragItem, label: string) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('button, input')) return
+    const x0 = e.clientX
+    const y0 = e.clientY
+    let started = false
+    let ghost: HTMLDivElement | null = null
+    let last: Landing = { at: null }
+    let tabEl: HTMLElement | null = null
+    let spring: ReturnType<typeof setTimeout> | undefined
+    let springTab: string | undefined
+    let scrollTimer: ReturnType<typeof setInterval> | undefined
+
+    const setTabOver = (id: string | undefined) => {
+      const next = id ? document.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`) : null
+      if (next === tabEl) return
+      tabEl?.classList.remove('drop')
+      tabEl = next
+      tabEl?.classList.add('drop')
+    }
+    const autoscroll = (y: number) => {
+      clearInterval(scrollTimer)
+      const sc = scroller.current
+      if (!sc) return
+      const r = sc.getBoundingClientRect()
+      const dy = y < r.top + 28 && y > r.top - 10 ? -8 : y > r.bottom - 28 && y < r.bottom + 10 ? 8 : 0
+      if (dy) scrollTimer = setInterval(() => sc.scrollBy(0, dy), 16)
+    }
+    const update = (x: number, y: number) => {
+      last = land(item, x, y)
+      setDrop((d) => (d?.key === last.at?.key && d?.pos === last.at?.pos ? d : last.at))
+      if (item.type === 'pane') {
+        const cur = usePaneDrag.getState().over
+        const next = last.pane ?? null
+        if (cur?.target !== next?.target || cur?.zone !== next?.zone) usePaneDrag.setState({ over: next })
+      }
+      setTabOver(last.tab)
+      if (last.tab !== springTab) {
+        clearTimeout(spring)
+        springTab = last.tab
+        const id = last.tab
+        if (id && item.type === 'pane' && id !== useApp.getState().activeTab) spring = setTimeout(() => selectTab(id), 550)
+      }
+    }
+    const move = (ev: PointerEvent) => {
+      if (!started) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return
+        started = true
+        setDragging(item.type === 'pane' ? `p:${item.id}` : item.key)
+        if (item.type === 'pane') startPaneDrag(item.id)
+        document.body.classList.add('side-dragging')
+        ghost = document.createElement('div')
+        ghost.className = 'side-ghost'
+        ghost.textContent = label
+        document.body.appendChild(ghost)
+      }
+      ghost!.style.transform = `translate(${ev.clientX + 12}px, ${ev.clientY + 8}px)`
+      autoscroll(ev.clientY)
+      update(ev.clientX, ev.clientY)
+    }
+    const finish = (ok: boolean) => {
+      window.removeEventListener('pointermove', move, true)
+      window.removeEventListener('pointerup', up, true)
+      window.removeEventListener('pointercancel', cancel, true)
+      window.removeEventListener('keydown', key, true)
+      window.removeEventListener('blur', cancel)
+      if (!started) return
+      clearTimeout(spring)
+      clearInterval(scrollTimer)
+      setTabOver(undefined)
+      ghost?.remove()
+      document.body.classList.remove('side-dragging')
+      if (ok) last.run?.()
+      setDragging(null)
+      setDrop(null)
+      endPaneDrag()
+      // The press and release make a click wherever the pointer ended up; it isn't one.
+      const swallow = (ce: MouseEvent) => {
+        ce.stopPropagation()
+        ce.preventDefault()
+      }
+      window.addEventListener('click', swallow, true)
+      setTimeout(() => window.removeEventListener('click', swallow, true), 0)
+    }
+    const up = (ev: PointerEvent) => {
+      if (started) update(ev.clientX, ev.clientY)
+      finish(true)
+    }
+    const cancel = () => finish(false)
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape' || !started) return
+      ev.stopPropagation()
+      finish(false)
+    }
+    window.addEventListener('pointermove', move, true)
+    window.addEventListener('pointerup', up, true)
+    window.addEventListener('pointercancel', cancel, true)
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('blur', cancel)
+  }
+
+  const dnd: DnD = { dragging, drop, begin }
 
   const live = Object.values(metas).filter((m) => m.alive).length
   const limitProfiles = profiles.filter((p) => !p.hidden && (p.kind === 'claude' || p.kind === 'codex'))
@@ -375,34 +554,23 @@ export function Sidebar() {
         </button>
       </div>
 
-      <div className="sidebar-scroll">
+      <div className={`sidebar-scroll${drop?.key === 'root' ? ' drop-out' : ''}`} ref={scroller}>
         <div className="side-section-row">
           <div className="side-section-title">{t('nav.sessions')}</div>
           <button
-            className={`icon-btn${newOver ? ' drop-target' : ''}`}
+            className={`icon-btn${drop?.key === 'new' ? ' drop-target' : ''}`}
             title={t('sidebar.newFolderHint')}
+            data-side-new=""
             onClick={() => newFolder()}
-            onDragOver={(e) => {
-              if (drag.current?.type !== 'pane') return
-              e.preventDefault()
-              setNewOver(true)
-            }}
-            onDragLeave={() => setNewOver(false)}
-            onDrop={(e) => {
-              const d = drag.current
-              if (d?.type !== 'pane') return
-              e.preventDefault()
-              newFolder(d.id)
-              end()
-            }}
           >
             <FolderPlus size={14} />
           </button>
         </div>
         {groups.length === 0 && <div className="side-empty">{t('sidebar.empty')}</div>}
         {groups.map((g) => (
-          <GroupView key={g.key} g={g} natural={natural} activePane={activePane} dnd={dnd} editing={editing} setEditing={setEditing} />
+          <GroupView key={g.key} g={g} depth={0} activePane={activePane} dnd={dnd} editing={editing} setEditing={setEditing} />
         ))}
+        {drop?.key === 'root' && <div className="side-drop-out">{t('sidebar.drop.out')}</div>}
       </div>
 
       {limitProfiles.length > 0 && (

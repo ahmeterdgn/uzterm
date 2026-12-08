@@ -24,6 +24,9 @@ const api = {
     onMeta: (cb: (id: string, meta: unknown) => void) => on('pty:meta', cb),
     onExit: (cb: (id: string, code: number) => void) => on('pty:exit', cb)
   },
+  agent: {
+    handoff: (kind: string, sessionId: string, from: string, to: string) => invoke('agent:handoff', kind, sessionId, from, to)
+  },
   daemon: {
     status: () => invoke('daemon:status'),
     restart: () => invoke('daemon:restart'),
@@ -75,6 +78,7 @@ const api = {
     badge: (n: number) => invoke('app:badge', n),
     bounce: () => invoke('app:bounce'),
     clipboardImageOnly: () => invoke('app:clipboardImageOnly'),
+    clipboardImageFile: () => invoke('app:clipboardImageFile'),
     copy: (text: string) => invoke('app:copy', text),
     tools: () => invoke('app:tools'),
     quitStop: () => invoke('app:quitStop'),

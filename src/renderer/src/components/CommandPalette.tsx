@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Archive, ClockArrowLeft, Columns2, Gauge, Globe, Maximize2, Plus, Power, Rows2, Search, Settings, SquareTerminal, Users, LayoutGrid } from 'lucide-react'
 import { terms } from '../lib/terms'
 import { uz } from '../api'
-import { activePaneId, applyLayout, closeOverlay, toggleZoomPane, focusPane, openOverlay, openTab, paneCwd, paneProfile, paneTitle, setView, splitPane, updateSettings, useApp } from '../store/app'
+import { activePaneId, applyLayout, switchAccount, switchTargets, closeOverlay, toggleZoomPane, focusPane, openOverlay, openTab, paneCwd, paneProfile, paneTitle, setView, splitPane, updateSettings, useApp } from '../store/app'
 import { resumeLaunch } from '../lib/launch'
 import { ago, baseName } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
@@ -76,6 +76,18 @@ export function CommandPalette() {
     for (const p of st.profiles) {
       if (p.hidden || p.kind === 'shell') continue
       cmds.push({ id: `with-${p.id}`, group: t('palette.cmd'), label: t('palette.newAgentWith', { name: p.name }), icon: <span className="chip-dot" style={{ background: p.color }} />, run: () => openOverlay({ type: 'newAgent', profileId: p.id }) })
+    }
+    const here = activePaneId()
+    if (here) {
+      for (const p of switchTargets(here, st)) {
+        cmds.push({
+          id: `switch-${p.id}`,
+          group: t('palette.cmd'),
+          label: t('switch.palette', { name: p.name }),
+          icon: <span className="chip-dot" style={{ background: p.color }} />,
+          run: () => void switchAccount(here, p.id)
+        })
+      }
     }
     const panes: Item[] = Object.keys(st.panes).map((id) => {
       const meta = st.metas[st.panes[id].sessionId]
