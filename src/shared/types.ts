@@ -65,6 +65,27 @@ export interface CreateSessionOptions {
   shell?: string
 }
 
+/** Where the updater is. `off` outside the installed macOS app. */
+export type UpdatePhase = 'off' | 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'installing' | 'error'
+
+export interface UpdateState {
+  phase: UpdatePhase
+  /** The running version. */
+  current: string
+  /** The newer version found (available … installing). */
+  version?: string
+  /** Its release page. */
+  notesUrl?: string
+  /** 0–1 while downloading. */
+  progress?: number
+  error?: string
+  /** The last install could not replace the app; the DMG was opened to install by hand. */
+  manual?: boolean
+  checkedAt?: number
+  /** Set once after an update: the version now running, until dismissed. */
+  justUpdated?: string
+}
+
 export interface DaemonStatus {
   pid: number
   version: string
@@ -270,6 +291,8 @@ export interface Settings {
   confirmClose: boolean
   notifyAgentDone: boolean
   autoResumeAgents: boolean
+  /** Download new versions in the background; they install on the next restart. */
+  autoUpdate: boolean
   sidebarWidth: number
   sidebarHidden: boolean
   shell: string
@@ -307,6 +330,7 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmClose: true,
   notifyAgentDone: true,
   autoResumeAgents: true,
+  autoUpdate: true,
   sidebarWidth: 260,
   sidebarHidden: false,
   shell: '',

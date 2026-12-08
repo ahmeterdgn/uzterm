@@ -83,6 +83,10 @@ function runMenu(cmd: string): void {
       return
     case 'zoomPane':
       return toggleZoomPane()
+    case 'checkUpdates':
+      setView('settings')
+      void uz.update.check()
+      return
     case 'clear':
       h?.term.clear()
       return

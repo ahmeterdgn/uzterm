@@ -22,6 +22,7 @@ const T = {
     closePane: 'Close Pane',
     closeTab: 'Close Tab',
     renamePane: 'Rename Pane…',
+    checkUpdates: 'Check for Updates…',
     zoomPane: 'Maximize Pane',
     relax: 'Lower Priority of This Pane',
     edit: 'Edit',
@@ -65,6 +66,7 @@ const T = {
     closePane: 'Paneli Kapat',
     closeTab: 'Sekmeyi Kapat',
     renamePane: 'Paneli Yeniden Adlandır…',
+    checkUpdates: 'Güncellemeleri Denetle…',
     zoomPane: 'Paneli Büyüt',
     relax: 'Bu Panelin Önceliğini Düşür',
     edit: 'Düzen',
@@ -105,6 +107,7 @@ export function buildMenu(lang: L, win: () => BrowserWindow | null, onQuitStop: 
       label: 'UzTerm',
       submenu: [
         { label: t.about, click: cmd('about') },
+        { label: t.checkUpdates, click: cmd('checkUpdates') },
         { type: 'separator' },
         item(t.settings, 'CmdOrCtrl+,', 'settings'),
         { type: 'separator' },

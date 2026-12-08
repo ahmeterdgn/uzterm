@@ -52,6 +52,14 @@ const api = {
     exportMarkdown: (file: string, kind: string, title: string) => invoke('vault:export', file, kind, title),
     onUpdate: (cb: () => void) => on('vault:update', cb)
   },
+  update: {
+    state: () => invoke('update:state'),
+    check: () => invoke('update:check'),
+    download: () => invoke('update:download'),
+    install: () => invoke('update:install'),
+    dismiss: () => invoke('update:dismiss'),
+    onState: (cb: (s: unknown) => void) => on<[unknown]>('update:state', cb)
+  },
   app: {
     projects: () => invoke('app:projects'),
     pickFolder: (start?: string) => invoke('app:pickFolder', start),
@@ -60,6 +68,7 @@ const api = {
     readImage: (p: string) => invoke('app:readImage', p),
     exists: (p: string) => invoke('app:exists', p),
     openExternal: (url: string) => invoke('app:openExternal', url),
+    downloadLatest: (repo: string) => invoke('app:downloadLatest', repo),
     reveal: (p: string) => invoke('app:reveal', p),
     openPath: (p: string) => invoke('app:openPath', p),
     notify: (o: { title: string; body: string; paneId?: string }) => invoke('app:notify', o),

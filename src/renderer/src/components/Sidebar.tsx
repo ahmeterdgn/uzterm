@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { uz } from '../api'
+import { SideVersion, UpdateCard } from './UpdateCard'
 import { Archive, ChevronRight, Folder, FolderClosed, FolderPlus, Gauge, LayoutGrid, Plus, Settings as Cog, SquareTerminal, Users, X } from 'lucide-react'
 import {
   closePane,
@@ -433,6 +434,8 @@ export function Sidebar() {
         </div>
       )}
 
+      <UpdateCard />
+
       <nav className="side-nav">
         {nav.map((n) => (
           <button key={n.view} className={`side-nav-btn${view === n.view ? ' active' : ''}`} onClick={() => setView(view === n.view ? 'terminal' : n.view)} title={n.label}>
@@ -445,6 +448,7 @@ export function Sidebar() {
       <div className={`side-footer${connected ? '' : ' down'}`}>
         <span className="pulse" />
         {connected ? t('sidebar.background', { n: live }) : t('sidebar.service.down')}
+        <SideVersion />
       </div>
     </aside>
   )

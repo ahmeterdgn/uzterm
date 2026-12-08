@@ -33,7 +33,9 @@ In UzTerm the shells don't belong to the window. A small background service owns
 - **Limits at a glance.** The 5-hour and weekly limits of every account, live: in the sidebar, in the status bar and on the Usage page, with reset times and the tokens used on this Mac. Pick the account with headroom before you start.
 - **Session vault.** Every conversation of every account in one searchable list (titles, prompts, folders). Read it, then **Resume**, **Resume in split**, **Fork** or export it as Markdown.
 - **Agent-aware.** Each pane knows which account and agent runs in it and whether it is working or waiting for you. You get a notification when an agent finishes. The sidebar groups sessions by project.
-- **Splits that stay out of your way.** Split right or down, or pick a 2, 3, 4 or 6 pane layout. Drag a pane by its header to move or swap it, or drop it on another tab. Double-click any tab, pane or folder to rename it.
+- **Splits that stay out of your way.** Split right or down, or pick a 2, 3, 4 or 6 pane layout. Drag a pane by its header to move or swap it, or drop it on another tab. Double-click a pane header to give it the whole tab. Double-click any tab, pane or folder to rename it.
+- **Find in the terminal.** Live match count, match case, whole word and regex, with `⌘G` / `⇧⌘G` to step through.
+- **Updates itself.** New versions download in the background and install with one restart; your sessions keep running through it.
 - **Themes with a sky behind them.** 20 themes: 8 Uzmoon space themes, each with its own scene (moon, aurora, nebula, orbit, comet…), quiet originals and well-known classics (Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox…). Follow the system's light and dark mode, or set your own background picture with strength, blur and opacity.
 - **Type the way you like.** Font picker with the fonts you have installed, weight, line height, letter spacing, cursor style, padding, dimmed inactive panes. WebGL rendering.
 - **English and Turkish**, following your Mac's language or set by hand.
@@ -64,6 +66,8 @@ In UzTerm the shells don't belong to the window. A small background service owns
    xattr -dr com.apple.quarantine /Applications/UzTerm.app
    ```
 
+From then on UzTerm updates itself: when a new version is out it downloads in the background, and a **Restart to update** button appears at the bottom of the sidebar. You can turn automatic downloads off in **Settings → Updates**.
+
 UzTerm finds the Claude Code and Codex accounts already on your Mac on first launch. To run agents you need [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and/or the [Codex CLI](https://github.com/openai/codex) installed. Without them, UzTerm is a regular terminal that keeps its sessions.
 
 ## Keyboard shortcuts
@@ -78,6 +82,7 @@ UzTerm finds the Claude Code and Codex accounts already on your Mac on first lau
 | Next pane | `⌘]` | Settings | `⌘,` |
 | Next / previous tab | `⇧⌘]` `⇧⌘[` | Find | `⌘F` |
 | Rename pane | `⇧⌘R` | Clear | `⌘K` |
+| Maximize pane | `⇧⌘↩` | Find next / previous | `⌘G` `⇧⌘G` |
 | Close pane | `⌘W` | Font size | `⌘=` `⌘-` `⌘0` |
 
 ## How it works
@@ -91,7 +96,7 @@ UzTerm finds the Claude Code and Codex accounts already on your Mac on first lau
 
 ## Privacy
 
-No account, no telemetry, no analytics. The only request UzTerm makes on its own is the limits check for Claude accounts. It goes straight from your Mac to Anthropic with that account's own login, which is read from the macOS keychain and never stored or sent anywhere else. Codex limits are read from local session files. Your conversations stay where Claude Code and Codex keep them, and the vault only reads them.
+No account, no telemetry, no analytics. UzTerm makes two kinds of requests on its own. One is the update check: it asks GitHub for the latest UzTerm release every few hours, without sending anything about you or your Mac. The other is the limits check for Claude accounts. It goes straight from your Mac to Anthropic with that account's own login, which is read from the macOS keychain and never stored or sent anywhere else. Codex limits are read from local session files. Your conversations stay where Claude Code and Codex keep them, and the vault only reads them.
 
 ## Build from source
 
@@ -138,7 +143,9 @@ UzTerm'de kabuklar pencereye ait değil. Onları küçük bir arka plan servisi 
 - **Limitler tek bakışta.** Her hesabın 5 saatlik ve haftalık limiti, canlı: kenar çubuğunda, durum çubuğunda ve Kullanım sayfasında; sıfırlanma zamanları ve bu Mac'te harcanan token'larla. Başlamadan önce limiti boş olan hesabı seç.
 - **Oturum kasası.** Tüm hesapların tüm sohbetleri tek, aranabilir bir listede (başlık, istem, klasör). Oku, sonra **Devam et**, **Bölünmüş panelde devam et**, **Kopyasını başlat** ya da Markdown olarak dışa aktar.
 - **Ajanları tanır.** Her panel içinde hangi hesabın ve ajanın çalıştığını, çalışıyor mu yoksa seni mi bekliyor bilir. Bir ajan işini bitirince bildirim gelir. Kenar çubuğu oturumları projeye göre gruplar.
-- **Ayak altında dolaşmayan bölmeler.** Sağa ya da aşağı böl, ya da 2, 3, 4, 6 panelli bir yerleşim seç. Paneli başlığından sürükleyip taşı, yer değiştir ya da başka bir sekmeye bırak. Sekmeye, panele ya da klasöre çift tıkla, adını değiştir.
+- **Ayak altında dolaşmayan bölmeler.** Sağa ya da aşağı böl, ya da 2, 3, 4, 6 panelli bir yerleşim seç. Paneli başlığından sürükleyip taşı, yer değiştir ya da başka bir sekmeye bırak. Panel başlığına çift tıkla, sekmenin tamamını kaplasın. Sekmeye, panele ya da klasöre çift tıkla, adını değiştir.
+- **Terminalde arama.** Canlı eşleşme sayısı, büyük/küçük harf, tam kelime ve regex; `⌘G` / `⇧⌘G` ile sonrakine, öncekine geç.
+- **Kendini günceller.** Yeni sürümler arka planda iner, tek bir yeniden başlatmayla kurulur; oturumların bu sırada çalışmaya devam eder.
 - **Arkasında gökyüzü olan temalar.** 20 tema: her biri kendi sahnesiyle 8 Uzmoon uzay teması (ay, kutup ışıkları, bulutsu, yörünge, kuyruklu yıldız…), sakin özgün temalar ve bilinen klasikler (Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox…). Sistemin açık/koyu moduna uyar; istersen kendi arka plan resmini koy, gücünü, bulanıklığını ve saydamlığını ayarla.
 - **İstediğin gibi yaz.** Kurulu yazı tiplerinden seçim, kalınlık, satır yüksekliği, harf aralığı, imleç biçimi, kenar boşluğu, etkin olmayan panelleri soluklaştırma. WebGL ile çizim.
 - **Türkçe ve İngilizce**; Mac'inin diline uyar ya da elle seçersin.
@@ -169,6 +176,8 @@ UzTerm'de kabuklar pencereye ait değil. Onları küçük bir arka plan servisi 
    xattr -dr com.apple.quarantine /Applications/UzTerm.app
    ```
 
+Bundan sonra UzTerm kendini günceller: yeni sürüm çıkınca arka planda iner ve kenar çubuğunun altında **Yeniden başlat ve güncelle** düğmesi belirir. Otomatik indirmeyi **Ayarlar → Güncellemeler**'den kapatabilirsin.
+
 UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bulur. Ajan çalıştırmak için [Claude Code](https://docs.anthropic.com/en/docs/claude-code) ve/veya [Codex CLI](https://github.com/openai/codex) kurulu olmalı. Onlar olmadan da UzTerm, oturumlarını kaybetmeyen normal bir terminaldir.
 
 ## Klavye kısayolları
@@ -183,6 +192,7 @@ UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bu
 | Sonraki panel | `⌘]` | Ayarlar | `⌘,` |
 | Sonraki / önceki sekme | `⇧⌘]` `⇧⌘[` | Bul | `⌘F` |
 | Paneli yeniden adlandır | `⇧⌘R` | Temizle | `⌘K` |
+| Paneli büyüt | `⇧⌘↩` | Sonrakini / öncekini bul | `⌘G` `⇧⌘G` |
 | Paneli kapat | `⌘W` | Yazı boyutu | `⌘=` `⌘-` `⌘0` |
 
 ## Nasıl çalışır?
@@ -196,7 +206,7 @@ UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bu
 
 ## Gizlilik
 
-Hesap yok, telemetri yok, analitik yok. UzTerm'in kendi başına yaptığı tek istek Claude hesaplarının limit sorgusudur: doğrudan Mac'inden Anthropic'e, o hesabın kendi girişiyle gider. Giriş bilgisi macOS anahtar zincirinden okunur, hiçbir yerde saklanmaz ve başka hiçbir yere gönderilmez. Codex limitleri yerel oturum dosyalarından okunur. Sohbetlerin Claude Code ve Codex'in tuttuğu yerde kalır, kasa onları yalnızca okur.
+Hesap yok, telemetri yok, analitik yok. UzTerm kendi başına iki tür istek yapar. Biri güncelleme denetimidir: birkaç saatte bir GitHub'a en son UzTerm sürümünü sorar, senin ya da Mac'in hakkında hiçbir şey göndermez. Diğeri Claude hesaplarının limit sorgusudur: doğrudan Mac'inden Anthropic'e, o hesabın kendi girişiyle gider. Giriş bilgisi macOS anahtar zincirinden okunur, hiçbir yerde saklanmaz ve başka hiçbir yere gönderilmez. Codex limitleri yerel oturum dosyalarından okunur. Sohbetlerin Claude Code ve Codex'in tuttuğu yerde kalır, kasa onları yalnızca okur.
 
 ## Kaynaktan derleme
 

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AccountUsage, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, VaultSession, Workspace, SidebarLayout, PaneNode } from '@shared/types'
+import type { AccountUsage, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, UpdateState, VaultSession, Workspace, SidebarLayout, PaneNode } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import { uz } from '../api'
 import { setLang, t, type UiLang } from '../lib/i18n'
@@ -33,6 +33,8 @@ export interface AppState {
   settings: Settings
   /** The system's light/dark mode (for themes that follow it). */
   systemDark: boolean
+  /** The updater, from the main process. */
+  update: UpdateState | null
   profiles: Profile[]
   home: string
   version: string
@@ -68,6 +70,7 @@ export const useApp = create<AppState>(() => ({
   lang: 'en',
   settings: DEFAULT_SETTINGS,
   systemDark: window.matchMedia('(prefers-color-scheme: dark)').matches,
+  update: null,
   profiles: [],
   home: '',
   version: '',
@@ -178,6 +181,7 @@ export async function boot(): Promise<void> {
   }
   setLang(info.lang)
   set({ settings: info.settings })
+  void uz.update.state().then((update) => set({ update }))
   applyAppearance()
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
     set({ systemDark: e.matches })
@@ -819,3 +823,4 @@ uz.app.onWindowFocus((focused) => {
 uz.app.onFocusPane((paneId) => focusPane(paneId))
 uz.app.onOpenFolder((path) => openTab({ cwd: path }))
 uz.vault.onUpdate(() => void refreshVault())
+uz.update.onState((update) => useApp.setState({ update }))

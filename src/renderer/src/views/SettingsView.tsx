@@ -4,6 +4,8 @@ import type { DaemonStatus, Settings } from '@shared/types'
 import { uz } from '../api'
 import { updateSettings, useApp } from '../store/app'
 import { AppearanceSection } from './AppearanceSection'
+import { blockedByMacOS } from '../components/UpdateCard'
+import { UzmoonApps } from './UzmoonApps'
 import { bytesKiB, clock, tildify } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
 
@@ -31,6 +33,67 @@ function Row({ label, children, hint }: { label: string; children: React.ReactNo
   )
 }
 
+function UpdatesCard() {
+  const u = useApp((s) => s.update)
+  const auto = useApp((s) => s.settings.autoUpdate)
+  if (!u) return null
+  const v = u.version || ''
+  const busy = u.phase === 'checking' || u.phase === 'downloading' || u.phase === 'installing'
+  const status =
+    u.phase === 'off'
+      ? t('upd.off')
+      : u.phase === 'checking'
+        ? t('upd.checking')
+        : u.phase === 'available'
+          ? t('upd.available', { v })
+          : u.phase === 'downloading'
+            ? `${t('upd.downloading', { v })} ${Math.round((u.progress || 0) * 100)}%`
+            : u.phase === 'ready'
+              ? t('upd.ready', { v })
+              : u.phase === 'installing'
+                ? t('upd.installing')
+                : u.phase === 'error'
+                  ? t('upd.error', { e: u.error || '' })
+                  : u.checkedAt
+                    ? `${t('upd.latest')} · ${t('upd.checkedAt', { t: clock(u.checkedAt) })}`
+                    : ''
+  return (
+    <section className="set-card">
+      <h3>{t('upd.title')}</h3>
+      <Row label={t('upd.version', { v: u.current })}>
+        <span className={`upd-status ${u.phase}`}>{status}</span>
+      </Row>
+      {u.phase !== 'off' && (
+        <>
+          <Toggle k="autoUpdate" label={t('upd.auto')} />
+          <div className="service-actions">
+            <button className="btn ghost small" disabled={busy} onClick={() => void uz.update.check()}>
+              <RotateCw size={13} className={u.phase === 'checking' ? 'spin' : ''} /> {t('upd.check')}
+            </button>
+            {u.phase === 'available' && !auto && (
+              <button className="btn small" onClick={() => void uz.update.download()}>
+                {t('upd.download')}
+              </button>
+            )}
+            {u.phase === 'ready' && (
+              <button className="btn primary small" onClick={() => void uz.update.install()}>
+                {t('upd.restart')}
+              </button>
+            )}
+            {u.notesUrl && (u.phase === 'available' || u.phase === 'downloading' || u.phase === 'ready') && (
+              <button className="link-btn" onClick={() => void uz.app.openExternal(u.notesUrl!)}>
+                {t('upd.notes')}
+              </button>
+            )}
+          </div>
+          {u.phase === 'ready' && <p className="muted small">{t('upd.keep')}</p>}
+          {u.phase === 'error' && blockedByMacOS(u.error) && <p className="muted small">{t('upd.permission')}</p>}
+        </>
+      )}
+    </section>
+  )
+}
+
 export function SettingsView() {
   useLang()
   const s = useApp((st) => st.settings)
@@ -38,6 +101,7 @@ export function SettingsView() {
   const [daemon, setDaemon] = useState<DaemonStatus | null>(null)
   const [restarting, setRestarting] = useState(false)
   const [shell, setShell] = useState(s.shell)
+  const appVersion = useApp((st) => st.update?.current)
 
   const loadStatus = () => void uz.daemon.status().then(setDaemon).catch(() => setDaemon(null))
   useEffect(() => {
@@ -72,6 +136,8 @@ export function SettingsView() {
           <Toggle k="autoResumeAgents" label={t('set.autoResume')} />
           <Toggle k="confirmClose" label={t('set.confirmClose')} />
         </section>
+
+        <UpdatesCard />
 
         <section className="set-card">
           <h3>{t('set.terminal')}</h3>
@@ -163,7 +229,10 @@ export function SettingsView() {
             </button>
           </div>
           <p className="muted small">{t('set.service.restartHint')}</p>
+          {daemon && daemon.version !== appVersion && appVersion && <p className="muted small">{t('set.service.old', { v: daemon.version, app: appVersion })}</p>}
         </section>
+
+        <UzmoonApps />
       </div>
     </div>
   )

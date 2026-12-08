@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, Notification, screen, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, Notification, screen, shell, systemPreferences } from 'electron'
 import fs from 'node:fs'
 import { homedir } from 'node:os'
 import { extname, join } from 'node:path'
@@ -12,6 +12,8 @@ import { usageFor } from './usage'
 import { Vault } from './vault'
 import { transcript, transcriptMarkdown } from './vault/parse'
 import { buildMenu } from './menu'
+import { Updater } from './updater'
+import { parseRelease } from '../shared/update'
 
 app.setName('UzTerm')
 // A separate UZTERM_HOME (development, demos) is a separate app instance with
@@ -22,6 +24,7 @@ if (!app.requestSingleInstanceLock()) app.exit(0)
 fs.mkdirSync(paths.home, { recursive: true, mode: 0o700 })
 
 const settings = new JsonFile<Settings>(paths.settings, DEFAULT_SETTINGS)
+const updater = new Updater(() => settings.get().autoUpdate !== false)
 settings.set({ ...DEFAULT_SETTINGS, ...settings.get() })
 const workspace = new JsonFile<Workspace | null>(paths.workspace, null, 300)
 const profiles = new JsonFile<Profile[]>(paths.profiles, [])
@@ -297,11 +300,18 @@ function registerIpc(): void {
 
   ipcMain.on('ws:save', (_e, ws: Workspace) => workspace.set(ws))
 
+  handle('update:state', () => updater.state)
+  handle('update:check', () => updater.check(true))
+  handle('update:download', () => updater.download())
+  handle('update:install', () => updater.install())
+  handle('update:dismiss', () => updater.dismiss())
+
   handle('settings:set', (patch: Partial<Settings>) => {
     const before = lang()
     settings.set({ ...settings.get(), ...patch })
     if (lang() !== before) menu()
     if (patch.theme || patch.themeMode) applyNativeTheme()
+    if (patch.autoUpdate && updater.state.phase === 'available') void updater.download()
     return { settings: settings.get(), lang: lang() }
   })
 
@@ -397,6 +407,20 @@ function registerIpc(): void {
       return false
     }
   })
+  // Other Uzmoon apps: download the DMG of their latest release in the browser.
+  handle('app:downloadLatest', async (repo: string) => {
+    if (repo !== 'uzport' && repo !== 'uzdisc') return
+    const page = `https://github.com/ahmeterdgn/${repo}/releases/latest`
+    try {
+      const r = await net.fetch(`https://api.github.com/repos/ahmeterdgn/${repo}/releases/latest`, {
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'UzTerm' }
+      })
+      const dmg = parseRelease(await r.json())?.assets.find((a) => a.name.endsWith('.dmg'))
+      await shell.openExternal(dmg ? dmg.url : page)
+    } catch {
+      await shell.openExternal(page)
+    }
+  })
   handle('app:openExternal', (url: string) => {
     if (/^(https?|mailto):/.test(url)) return shell.openExternal(url)
     return undefined
@@ -461,6 +485,10 @@ app.whenReady().then(async () => {
   menu()
   createWindow()
   void daemon.connect().catch(() => undefined)
+  // New versions: checked in the background; installing quits the app, sessions keep running.
+  updater.on('state', (st) => send('update:state', st))
+  updater.on('quit', () => app.quit())
+  updater.start()
   vault.refresh()
   setInterval(() => vault.refresh(), 45000)
   app.on('activate', () => {

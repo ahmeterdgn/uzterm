@@ -9,6 +9,7 @@ import type {
   SessionMeta,
   Settings,
   TranscriptEntry,
+  UpdateState,
   VaultSession,
   Workspace
 } from '@shared/types'
@@ -65,6 +66,15 @@ export interface Uz {
     exportMarkdown(file: string, kind: AgentKind, title: string): Promise<string | null>
     onUpdate(cb: () => void): Off
   }
+  update: {
+    state(): Promise<UpdateState>
+    check(): Promise<UpdateState>
+    download(): Promise<void>
+    /** Quits and restarts into the new version (sessions keep running); false if it had to fall back to the DMG. */
+    install(): Promise<boolean>
+    dismiss(): Promise<void>
+    onState(cb: (s: UpdateState) => void): Off
+  }
   app: {
     projects(): Promise<RecentProject[]>
     pickFolder(start?: string): Promise<string | null>
@@ -74,6 +84,8 @@ export interface Uz {
     readImage(p: string): Promise<Uint8Array | null>
     exists(p: string): Promise<boolean>
     openExternal(url: string): Promise<void>
+    /** Downloads the latest DMG of another Uzmoon app (uzport, uzdisc) in the browser. */
+    downloadLatest(repo: 'uzport' | 'uzdisc'): Promise<void>
     reveal(p: string): Promise<void>
     openPath(p: string): Promise<string>
     notify(o: { title: string; body: string; paneId?: string }): Promise<void>
