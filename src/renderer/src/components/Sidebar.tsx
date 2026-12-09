@@ -34,10 +34,12 @@ import {
   tabOfPane,
   toggleCollapsed,
   useApp,
-  type View
+  waitingItems,
+  type View,
+  type WaitingItem
 } from '../store/app'
 import { paneIds } from '../lib/layout'
-import { baseName, tildify } from '../lib/format'
+import { baseName, clock, duration, tildify } from '../lib/format'
 import { t, useLang, kbd } from '../lib/i18n'
 import { Logo, Wordmark } from './Logo'
 import { InlineEdit } from './InlineEdit'
@@ -134,6 +136,52 @@ function PaneRow({ paneId, active, group, depth, dnd }: { paneId: string; active
       >
         <X size={12} />
       </button>
+    </div>
+  )
+}
+
+/** One pane in the "waiting for you" box. */
+function WaitingRow({ item, now }: { item: WaitingItem; now: number }) {
+  const title = useApp((s) => paneTitle(item.paneId, s))
+  const profile = useApp((s) => paneProfile(item.paneId, s))
+  const until = useApp((s) => s.parked[item.paneId]?.until)
+  const why =
+    item.why === 'parked' ? t('wait.parked', { time: clock(until) }) : item.why === 'permission' ? t('wait.permission') : item.why === 'question' ? t('wait.question') : t('wait.done')
+  return (
+    <div className={`side-row wait-row wait-${item.why}`} onClick={() => focusPane(item.paneId)} title={`${title}\n${why}`}>
+      <StatusDot status={item.why === 'done' ? 'attention' : item.why === 'parked' ? 'idle' : 'waiting'} />
+      <span className="side-row-title">{title}</span>
+      <span className="wait-why">{why}</span>
+      {item.why !== 'parked' && <span className="wait-age">{duration(Math.max(0, now - item.since))}</span>}
+      {profile && profile.kind !== 'shell' && <span className="chip-dot" style={{ background: profile.color }} title={profile.name} />}
+    </div>
+  )
+}
+
+/** Agents that need you, the longest waiting first. Hidden when nobody waits. */
+function WaitingBox() {
+  // A string keeps the selection stable between renders when nothing changed.
+  const key = useApp((s) => JSON.stringify(waitingItems(s)))
+  const items = useMemo(() => JSON.parse(key) as WaitingItem[], [key])
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    if (!items.length) return
+    const h = setInterval(() => setNow(Date.now()), 20_000)
+    return () => clearInterval(h)
+  }, [items.length])
+  if (!items.length) return null
+  return (
+    <div className="side-waiting">
+      <div className="side-section-row">
+        <div className="side-section-title">{t('wait.title')}</div>
+        <span className="side-waiting-count">{items.length}</span>
+        <span className="grow" />
+        <Kbd>{kbd('⌘J')}</Kbd>
+      </div>
+      {items.slice(0, 8).map((x) => (
+        <WaitingRow key={x.paneId} item={x} now={now} />
+      ))}
+      {items.length > 8 && <div className="side-waiting-more">{t('wait.more', { n: items.length - 8 })}</div>}
     </div>
   )
 }
@@ -632,6 +680,7 @@ export function Sidebar() {
       </div>
 
       <div className={`sidebar-scroll${drop?.key === 'root' ? ' drop-out' : ''}`} ref={scroller}>
+        <WaitingBox />
         <div className="side-section-row">
           <div className="side-section-title">{t('nav.sessions')}</div>
           <span className="grow" />

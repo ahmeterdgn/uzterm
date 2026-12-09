@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { extname, isAbsolute, join, resolve as resolvePath } from 'node:path'
 import { handoff, type HandoffKind } from './handoff'
+import { writeBrief } from './brief'
+import { addWorktree, commitAll, gitChanges, gitInfo, mergeWorktree, removeWorktree } from './git'
 import { spendOf } from './spend'
 import { Telegram } from './telegram'
 import { registerAgentTools, startToolServer, type McpLaunch } from './agentTools'
@@ -380,6 +382,13 @@ function registerIpc(): void {
   })
   handle('pty:list', () => daemon.request<ListReply>({ t: 'list' }))
   handle('agent:handoff', (kind: HandoffKind, sessionId: string, from: string, to: string) => handoff(kind, sessionId, from, to))
+  handle('agent:brief', (kind: HandoffKind, sessionId: string, home: string, cwd: string) => writeBrief(kind, sessionId, home, cwd, join(paths.home, 'handovers')))
+  handle('git:info', (cwd: string) => gitInfo(cwd))
+  handle('git:changes', (cwd: string) => gitChanges(cwd))
+  handle('git:worktree', (cwd: string, name: string) => addWorktree(cwd, name))
+  handle('git:commit', (cwd: string, message: string) => commitAll(cwd, message))
+  handle('git:merge', (path: string) => mergeWorktree(path))
+  handle('git:remove', (path: string) => removeWorktree(path))
   handle('telegram:state', () => telegram.state)
   handle('telegram:ready', () => {
     rendererReady = true
@@ -614,6 +623,23 @@ function registerIpc(): void {
       setTimeout(() => resolve('ok'), 3000)
     })
   })
+  // A push to the phone through ntfy. JSON publishing keeps titles in any language intact.
+  handle('app:ntfy', async (o: { title: string; body: string; priority?: number; tags?: string[]; test?: boolean }) => {
+    const s = settings.get()
+    if ((!s.ntfyOn && !o.test) || !s.ntfyTopic.trim()) return 'off'
+    const server = (s.ntfyServer.trim() || 'https://ntfy.sh').replace(/\/+$/, '')
+    try {
+      const r = await net.fetch(server, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: s.ntfyTopic.trim(), title: o.title, message: o.body || o.title, priority: o.priority ?? 3, tags: o.tags })
+      })
+      if (!r.ok) return `HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`
+      return 'ok'
+    } catch (e) {
+      return String((e as Error).message || e)
+    }
+  })
   handle('app:notifySettings', () => {
     if (process.platform === 'darwin') return shell.openExternal(`x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=${encodeURIComponent(app.isPackaged ? 'io.github.ahmeterdgn.uzterm' : 'com.github.Electron')}`)
     if (process.platform === 'win32') return shell.openExternal('ms-settings:notifications')
@@ -680,7 +706,7 @@ app.on('open-file', (e, path) => {
   }
 })
 
-/** Offers Gemini CLI and OpenCode once, when they turn up on this computer. */
+/** Offers the other agents (Gemini, OpenCode, Antigravity, Grok, Copilot, Cursor) once, when they turn up on this computer. */
 async function addOtherAgents(): Promise<void> {
   const known = settings.get().knownAgents || []
   const fresh = (await detectOtherAgents()).filter((p) => !known.includes(p.kind))

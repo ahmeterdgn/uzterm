@@ -6,6 +6,7 @@ import { profileHome } from '../lib/launch'
 import { clock, tokens } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
 import { Avatar, Bar, Ring, resetText, windowLabel } from '../components/bits'
+import { forecast } from '@shared/forecast'
 import { useShallow } from 'zustand/react/shallow'
 import { agentName } from '@shared/agents'
 
@@ -45,6 +46,14 @@ function UsageCard({ p, u }: { p: Profile; u?: AccountUsage }) {
               <Ring key={w.key} percent={w.percent} label={windowLabel(w)} sub={resetText(w) || (w.resetsAt ? clock(w.resetsAt) : '')} />
             ))}
           </div>
+          {main.map((w) => {
+            const f = w.percent < 100 ? forecast(w) : null
+            return f ? (
+              <div key={`f-${w.key}`} className="uc-forecast">
+                ⚠ {windowLabel(w)}: {t('limit.fillsAt', { time: clock(f.fillAt) })}
+              </div>
+            ) : null
+          })}
           {extra.length > 0 && (
             <div className="uc-extra">
               {extra.map((w) => (

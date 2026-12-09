@@ -2,7 +2,8 @@
 
 import type { AccountUsage, AgentSpend, Profile, SessionMeta, UsageWindow } from '@shared/types'
 import { t } from '../lib/i18n'
-import { duration, money, pctColor, tokens } from '../lib/format'
+import { clock, duration, money, pctColor, tokens } from '../lib/format'
+import { forecast } from '@shared/forecast'
 
 export type PaneStatus = 'busy' | 'idle' | 'waiting' | 'attention' | 'shell' | 'running' | 'off'
 
@@ -71,6 +72,12 @@ export function resetText(w: UsageWindow): string {
   return t('usage.resetsIn', { d: duration(ms) })
 }
 
+/** "full by 16:40 at this pace", when the window runs out before it resets. */
+export function forecastText(w: UsageWindow): string {
+  const f = w.percent < 100 ? forecast(w) : null
+  return f ? t('limit.fillsAt', { time: clock(f.fillAt) }) : ''
+}
+
 export function Bar({ percent, thin }: { percent: number; thin?: boolean }) {
   const p = Math.max(0, Math.min(100, percent))
   return (
@@ -86,7 +93,10 @@ export function MiniLimits({ usage }: { usage?: AccountUsage }) {
   const s = usage.windows.find((w) => w.key === 'session')
   const w = usage.windows.find((x) => x.key === 'weekly')
   return (
-    <span className="mini-limits" title={[s && `${windowLabel(s)} ${Math.round(s.percent)}% · ${resetText(s)}`, w && `${windowLabel(w)} ${Math.round(w.percent)}% · ${resetText(w)}`].filter(Boolean).join('\n')}>
+    <span className="mini-limits" title={[s, w]
+        .filter((x): x is UsageWindow => !!x)
+        .map((x) => [`${windowLabel(x)} ${Math.round(x.percent)}%`, resetText(x), forecastText(x)].filter(Boolean).join(' · '))
+        .join('\n')}>
       {s && <Bar percent={s.percent} thin />}
       {w && <Bar percent={w.percent} thin />}
     </span>

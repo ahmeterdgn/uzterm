@@ -133,7 +133,7 @@ async function claudeAccount(dir: string, launch: McpLaunch | null): Promise<voi
 const TOML_BLOCK = /(^|\n)\[mcp_servers\.uzterm(\.[^\]\n]*)?\][^\n]*(\n(?!\[)[^\n]*)*/g
 
 /** The same for one Codex home: its config.toml gets (or loses) an [mcp_servers.uzterm] table. */
-export function codexAccount(dir: string, launch: McpLaunch | null): void {
+export function codexAccount(dir: string, launch: McpLaunch | null, extra = ''): void {
   if (!fs.existsSync(dir)) return
   const file = join(dir, 'config.toml')
   const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
@@ -141,9 +141,36 @@ export function codexAccount(dir: string, launch: McpLaunch | null): void {
   let next = without
   if (launch) {
     const env = Object.entries(launch.env).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(', ')
-    next = `${without.trimEnd()}\n\n[mcp_servers.uzterm]\ncommand = ${JSON.stringify(launch.command)}\nargs = [${launch.args.map((a) => JSON.stringify(a)).join(', ')}]\nenv = { ${env} }\n`.replace(/^\n+/, '')
+    next = `${without.trimEnd()}\n\n[mcp_servers.uzterm]\ncommand = ${JSON.stringify(launch.command)}\nargs = [${launch.args.map((a) => JSON.stringify(a)).join(', ')}]\n${extra}env = { ${env} }\n`.replace(/^\n+/, '')
   }
   if (next !== text) fs.writeFileSync(file, next)
+}
+
+/** Grok Build reads the same [mcp_servers.<name>] tables as Codex, from `<GROK_HOME>/config.toml`. */
+export function grokAccount(dir: string, launch: McpLaunch | null): void {
+  codexAccount(dir, launch, 'enabled = true\n')
+}
+
+/** Antigravity CLI: `mcpServers` in `~/.gemini/config/mcp_config.json`, next to its data folder. */
+export function antigravityAccount(dir: string, launch: McpLaunch | null): void {
+  if (!fs.existsSync(join(dir, '..', 'antigravity-cli'))) return
+  fs.mkdirSync(dir, { recursive: true })
+  setJsonEntry(join(dir, 'mcp_config.json'), 'mcpServers', launch ? { command: launch.command, args: launch.args, env: launch.env } : undefined)
+}
+
+/** GitHub Copilot CLI: `mcpServers` in `<COPILOT_HOME>/mcp-config.json`. */
+export function copilotAccount(dir: string, launch: McpLaunch | null): void {
+  if (!fs.existsSync(dir)) return
+  setJsonEntry(join(dir, 'mcp-config.json'), 'mcpServers', launch ? { type: 'local', command: launch.command, args: launch.args, env: launch.env, tools: ['*'] } : undefined)
+}
+
+/**
+ * Cursor CLI: `mcpServers` in `<config dir>/mcp.json`. The Cursor editor reads
+ * the same file, so it is only touched when the CLI is installed.
+ */
+export function cursorAccount(dir: string, launch: McpLaunch | null, cliInstalled = fs.existsSync(join(homedir(), '.local', 'share', 'cursor-agent'))): void {
+  if (!fs.existsSync(dir) || !cliInstalled) return
+  setJsonEntry(join(dir, 'mcp.json'), 'mcpServers', launch ? { command: launch.command, args: launch.args, env: launch.env } : undefined)
 }
 
 /**
@@ -207,7 +234,16 @@ export async function registerAgentTools(profiles: Profile[], launch: McpLaunch 
   }
   const gemini = join(process.env.GEMINI_CLI_HOME || homedir(), '.gemini')
   const opencode = process.env.XDG_CONFIG_HOME ? join(process.env.XDG_CONFIG_HOME, 'opencode') : join(homedir(), '.config', 'opencode')
-  for (const [name, fn, dir] of [['gemini', geminiAccount, gemini], ['opencode', opencodeAccount, opencode]] as const) {
+  const env = process.env
+  const others: [string, (dir: string, launch: McpLaunch | null) => void, string][] = [
+    ['gemini', geminiAccount, gemini],
+    ['opencode', opencodeAccount, opencode],
+    ['antigravity', antigravityAccount, join(homedir(), '.gemini', 'config')],
+    ['grok', grokAccount, env.GROK_HOME || join(homedir(), '.grok')],
+    ['copilot', copilotAccount, env.COPILOT_HOME || join(homedir(), '.copilot')],
+    ['cursor', cursorAccount, env.CURSOR_CONFIG_DIR || (env.XDG_CONFIG_HOME ? join(env.XDG_CONFIG_HOME, 'cursor') : join(homedir(), '.cursor'))]
+  ]
+  for (const [name, fn, dir] of others) {
     try {
       fn(dir, launch)
     } catch (e) {

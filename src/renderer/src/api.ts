@@ -5,6 +5,9 @@ import type {
   AgentSpend,
   CreateSessionOptions,
   DaemonStatus,
+  GitChanges,
+  GitInfo,
+  WorktreeRecord,
   Profile,
   RecentProject,
   SessionMeta,
@@ -54,6 +57,18 @@ export interface Uz {
     handoff(kind: 'claude' | 'codex', sessionId: string, from: string, to: string): Promise<string>
     /** What each conversation has used so far, keyed by its session id (null when its transcript is not found). */
     spend(list: { kind: AgentKind; sessionId: string; home?: string }[]): Promise<Record<string, AgentSpend | null>>
+    /** Writes what a conversation asked and did to a file another agent can read; returns its path. */
+    brief(kind: 'claude' | 'codex', sessionId: string, home: string, cwd: string): Promise<string>
+  }
+  git: {
+    info(cwd: string): Promise<GitInfo | null>
+    changes(cwd: string): Promise<GitChanges>
+    /** A new branch and working copy for an agent. */
+    worktree(cwd: string, name: string): Promise<{ path: string; record: WorktreeRecord }>
+    commit(cwd: string, message: string): Promise<void>
+    /** Merges a worktree into its base branch; resolves to the base branch's name. */
+    merge(path: string): Promise<string>
+    remove(path: string): Promise<void>
   }
   tools: {
     onAsk(cb: (id: number, req: ToolAsk) => void): () => void
@@ -124,6 +139,8 @@ export interface Uz {
     notify(o: { title: string; body: string; paneId?: string; silent?: boolean }): Promise<void>
     /** 'ok', 'unsupported' or the system's error. */
     testNotify(o: { title: string; body: string }): Promise<string>
+    /** Pushes to the phone through ntfy: 'ok', 'off' or the error. */
+    ntfy(o: { title: string; body: string; priority?: number; tags?: string[]; test?: boolean }): Promise<string>
     /** Opens the system's notification settings for UzTerm (macOS, Windows). */
     notifySettings(): Promise<void>
     badge(n: number): Promise<void>

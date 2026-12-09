@@ -1,6 +1,7 @@
 // What UzTerm knows about each coding agent it supports: names, where it keeps
 // its settings, and how to start, continue and resume it. Everything that
-// differs between Claude Code, Codex, Gemini CLI and OpenCode lives here.
+// differs between Claude Code, Codex, Gemini CLI, OpenCode, Antigravity,
+// Grok Build, Copilot CLI and Cursor CLI lives here.
 
 import type { AgentKind } from './types'
 
@@ -86,6 +87,65 @@ export const AGENTS: Record<AgentKind, AgentDef> = {
     continueArgs: ' --continue',
     resume: (base, id) => `${base} --session ${id}`,
     promptArgs: (q) => ` --prompt ${q}`,
+    forks: false,
+    limits: false,
+    accounts: false,
+    transcripts: false
+  },
+  antigravity: {
+    kind: 'antigravity',
+    name: 'Antigravity CLI',
+    short: 'Antigravity',
+    command: 'agy',
+    homeDir: '.gemini/antigravity-cli',
+    continueArgs: ' --continue',
+    resume: (base, id) => `${base} --resume ${id}`,
+    promptArgs: (q) => ` --prompt-interactive ${q}`,
+    forks: false,
+    limits: false,
+    accounts: false,
+    transcripts: false
+  },
+  grok: {
+    kind: 'grok',
+    name: 'Grok Build',
+    short: 'Grok',
+    command: 'grok',
+    homeDir: '.grok',
+    homeVar: 'GROK_HOME',
+    continueArgs: ' -c',
+    resume: (base, id) => `${base} --resume ${id}`,
+    promptArgs: (q) => ` ${q}`,
+    forks: false,
+    limits: false,
+    accounts: false,
+    transcripts: false
+  },
+  copilot: {
+    kind: 'copilot',
+    name: 'GitHub Copilot CLI',
+    short: 'Copilot',
+    command: 'copilot',
+    homeDir: '.copilot',
+    homeVar: 'COPILOT_HOME',
+    continueArgs: ' --continue',
+    resume: (base, id) => `${base} --resume ${id}`,
+    promptArgs: (q) => ` --interactive ${q}`,
+    forks: false,
+    limits: false,
+    accounts: false,
+    transcripts: false
+  },
+  cursor: {
+    kind: 'cursor',
+    name: 'Cursor CLI',
+    short: 'Cursor',
+    command: 'cursor-agent',
+    homeDir: '.cursor',
+    homeVar: 'CURSOR_CONFIG_DIR',
+    continueArgs: ' --continue',
+    resume: (base, id) => `${base} --resume ${id}`,
+    promptArgs: (q) => ` ${q}`,
     forks: false,
     limits: false,
     accounts: false,

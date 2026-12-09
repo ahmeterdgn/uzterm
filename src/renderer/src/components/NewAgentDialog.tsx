@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Columns2, FolderOpen, PanelTop, Rows2, SquareTerminal } from 'lucide-react'
+import { Check, Columns2, FolderOpen, GitBranch, PanelTop, Rows2, SquareTerminal } from 'lucide-react'
 import type { Profile, RecentProject } from '@shared/types'
 import { uz } from '../api'
 import { activePaneId, closeOverlay, launchIn, movePane, paneCwd, setView, useApp, type Where } from '../store/app'
@@ -10,6 +10,7 @@ import { Modal } from './Modal'
 import { Avatar, Bar, Kbd } from './bits'
 import { useShallow } from 'zustand/react/shallow'
 import { agentName } from '@shared/agents'
+import { forgetGit, gitInfoOf } from '../lib/git'
 
 function AccountCard({ p, selected, best, onPick }: { p: Profile; selected: boolean; best: boolean; onPick: () => void }) {
   const u = useApp((s) => s.usage.find((x) => x.profileId === p.id))
@@ -67,6 +68,10 @@ export function NewAgentDialog({ cwd: initialCwd, profileId, where: initialWhere
   const [showList, setShowList] = useState(false)
   const [hi, setHi] = useState(0)
   const [exists, setExists] = useState(true)
+  const [repo, setRepo] = useState<string | null>(null)
+  const [separate, setSeparate] = useState(false)
+  const [starting, setStarting] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -80,7 +85,13 @@ export function NewAgentDialog({ cwd: initialCwd, profileId, where: initialWhere
   useEffect(() => {
     const p = abs(cwd.trim())
     if (!p) return setExists(false)
-    const h = setTimeout(() => void uz.app.exists(p).then(setExists), 120)
+    const h = setTimeout(() => {
+      void uz.app.exists(p).then((ok) => {
+        setExists(ok)
+        if (ok) void gitInfoOf(p).then((g) => setRepo(g ? g.branch || 'HEAD' : null))
+        else setRepo(null)
+      })
+    }, 120)
     return () => clearTimeout(h)
   }, [cwd])
 
@@ -92,11 +103,25 @@ export function NewAgentDialog({ cwd: initialCwd, profileId, where: initialWhere
 
   const profile = profiles.find((p) => p.id === picked)
 
-  const launch = () => {
-    if (!profile || !exists) return
+  const useWorktree = separate && !!repo && profile?.kind !== 'shell' && mode === 'new'
+  const launch = async () => {
+    if (!profile || !exists || starting) return
     const spec = newAgentLaunch(profile, mode, prompt)
     const label = name.trim() || undefined
-    const paneId = launchIn(where, { ...spec, cwd: abs(cwd.trim()) }, label)
+    let dir = abs(cwd.trim())
+    if (useWorktree) {
+      setStarting(true)
+      setErr(null)
+      try {
+        dir = (await uz.git.worktree(dir, name.trim() || prompt.trim() || profile.name)).path
+        forgetGit()
+      } catch (e) {
+        setErr(String((e as Error)?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+        setStarting(false)
+        return
+      }
+    }
+    const paneId = launchIn(where, { ...spec, cwd: dir }, label)
     if (paneId && folder) movePane(paneId, folder)
     closeOverlay()
   }
@@ -143,7 +168,7 @@ export function NewAgentDialog({ cwd: initialCwd, profileId, where: initialWhere
               } else if (e.key === 'Enter') {
                 e.preventDefault()
                 if (showList && filtered[hi] && tildify(filtered[hi].path, home) !== cwd) pickProject(filtered[hi])
-                else launch()
+                else void launch()
               } else if (e.key === 'Tab' && showList && filtered[hi]) {
                 e.preventDefault()
                 pickProject(filtered[hi])
@@ -211,7 +236,7 @@ export function NewAgentDialog({ cwd: initialCwd, profileId, where: initialWhere
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault()
-                  launch()
+                  void launch()
                 }
               }}
             />
@@ -228,10 +253,18 @@ export function NewAgentDialog({ cwd: initialCwd, profileId, where: initialWhere
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                       e.preventDefault()
-                      launch()
+                      void launch()
                     }
                   }}
                 />
+                {repo && (
+                  <label className="check-row" title={t('agent.worktreeHint')}>
+                    <input type="checkbox" checked={separate} onChange={(e) => setSeparate(e.target.checked)} />
+                    <GitBranch size={13} />
+                    <span>{t('agent.worktree', { branch: repo })}</span>
+                  </label>
+                )}
+                {err && <div className="field-error">{err}</div>}
               </>
             )}
           </>
@@ -253,7 +286,7 @@ export function NewAgentDialog({ cwd: initialCwd, profileId, where: initialWhere
         <span className="foot-hint">
           {baseName(abs(cwd.trim()), home)} · {profile?.name}
         </span>
-        <button className="btn primary" disabled={!profile || !exists} onClick={launch}>
+        <button className="btn primary" disabled={!profile || !exists || starting} onClick={() => void launch()}>
           {t('agent.launch')} <Kbd>↵</Kbd>
         </button>
       </div>

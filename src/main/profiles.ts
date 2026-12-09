@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { expandTilde } from '../shared/paths'
+import { AGENTS } from '../shared/agents'
 import type { Profile, ProfileKind } from '../shared/types'
 
 export const ACCOUNT_COLORS = ['#5B8CFF', '#9A6BFF', '#34D399', '#FBBF24', '#F472B6', '#22D3EE', '#FB7185', '#A3E635']
@@ -134,23 +135,30 @@ export async function detectProfiles(): Promise<Profile[]> {
 }
 
 /**
- * Gemini CLI and OpenCode, when installed (their settings folder exists or the
+ * Gemini CLI, OpenCode, Antigravity, Grok Build, Copilot CLI and Cursor CLI, when installed (their settings folder exists or the
  * command runs). One profile each: they keep a single account.
  */
 export async function detectOtherAgents(): Promise<Profile[]> {
   const h = homedir()
   const out: Profile[] = []
   const others = [
-    { kind: 'gemini' as const, name: 'Gemini', dirs: ['.gemini'], color: '#4E8DF5' },
-    { kind: 'opencode' as const, name: 'OpenCode', dirs: ['.config/opencode', '.local/share/opencode'], color: '#F5A524' }
+    // Antigravity lives in ~/.gemini too: Gemini CLI's own conversations are in tmp/.
+    { kind: 'gemini' as const, name: 'Gemini', dirs: ['.gemini/tmp'], color: '#4E8DF5' },
+    { kind: 'opencode' as const, name: 'OpenCode', dirs: ['.config/opencode', '.local/share/opencode'], color: '#F5A524' },
+    { kind: 'antigravity' as const, name: 'Antigravity', dirs: ['.gemini/antigravity-cli'], color: '#3DDC97' },
+    { kind: 'grok' as const, name: 'Grok', dirs: ['.grok'], color: '#E5E7EB' },
+    { kind: 'copilot' as const, name: 'Copilot', dirs: ['.copilot'], color: '#A78BFA' },
+    // ~/.cursor belongs to the Cursor editor too: only the CLI's own folder counts.
+    { kind: 'cursor' as const, name: 'Cursor', dirs: ['.local/share/cursor-agent'], color: '#38BDF8' }
   ]
   for (const o of others) {
-    const found = o.dirs.some((d) => isDir(join(h, d))) || (await commandExists(o.kind))
+    const cmd = AGENTS[o.kind].command
+    const found = o.dirs.some((d) => isDir(join(h, d))) || (await commandExists(cmd))
     if (!found) continue
     // OpenCode 2 runs conversations in one shared service unless told otherwise;
     // in its own process the agent tools can tell which pane it is in.
-    const command = o.kind === 'opencode' && (await majorVersion('opencode')) >= 2 ? 'opencode --standalone' : o.kind
-    out.push({ id: o.kind, name: o.name, kind: o.kind, color: o.color, home: join(h, o.dirs[0]), command, detected: true })
+    const command = o.kind === 'opencode' && (await majorVersion('opencode')) >= 2 ? 'opencode --standalone' : cmd
+    out.push({ id: o.kind, name: o.name, kind: o.kind, color: o.color, home: join(h, AGENTS[o.kind].homeDir), command, detected: true })
   }
   return out
 }

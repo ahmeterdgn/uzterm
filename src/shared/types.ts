@@ -1,6 +1,6 @@
 // Types shared by the daemon, the main process and the renderer.
 
-export type AgentKind = 'claude' | 'codex' | 'gemini' | 'opencode'
+export type AgentKind = 'claude' | 'codex' | 'gemini' | 'opencode' | 'antigravity' | 'grok' | 'copilot' | 'cursor'
 
 /** An AI agent CLI detected inside a terminal session's process tree. */
 export interface AgentInfo {
@@ -65,6 +65,10 @@ export interface SessionMeta {
   exitCode?: number
   /** True when the session was recreated from a snapshot after a restart. */
   restored?: boolean
+  /** What the program says it is doing (OSC 7501: Antigravity, Copilot, Grok). */
+  program?: { state: string; kind?: string; app?: string; msg?: string; at: number }
+  /** The last notification a program in the session asked for (OSC 9, 777 or 99). */
+  notice?: { title?: string; body: string; at: number }
 }
 
 export interface CreateSessionOptions {
@@ -118,7 +122,7 @@ export interface DaemonStatus {
 // ---------------------------------------------------------------------------
 // Accounts ("profiles")
 
-export type ProfileKind = 'claude' | 'codex' | 'gemini' | 'opencode' | 'shell' | 'custom'
+export type ProfileKind = AgentKind | 'shell' | 'custom'
 
 export interface Profile {
   id: string
@@ -338,6 +342,19 @@ export interface Settings {
   autoSwitchAt: number
   /** When it moved because the limit was hit mid-task, tell it to carry on. */
   autoSwitchContinue: boolean
+  /** A conversation stopped by a full limit, with no account to move to, carries on once the limit resets. */
+  limitWait: boolean
+  /** Warn when an account will run out before its limit resets, at the pace used so far. */
+  limitWarn: boolean
+  /** Programs may show notifications with OSC 9, 777 or 99 (`printf '\e]9;done\a'`). */
+  programNotify: boolean
+  /** Push notifications to a phone through ntfy (ntfy.sh or your own server). */
+  ntfyOn: boolean
+  ntfyServer: string
+  /** The topic the phone subscribes to; whoever knows it can read the messages. */
+  ntfyTopic: string
+  /** Only send while the window is in the background. */
+  ntfyAway: boolean
   /** Telegram: messages about agents go to a bot the user made, and the bot takes commands. */
   telegramOn: boolean
   /** Bot token from @BotFather. Kept only in ~/.uzterm/settings.json. */
@@ -399,6 +416,13 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSwitch: false,
   autoSwitchAt: 95,
   autoSwitchContinue: true,
+  limitWait: true,
+  limitWarn: true,
+  programNotify: true,
+  ntfyOn: false,
+  ntfyServer: 'https://ntfy.sh',
+  ntfyTopic: '',
+  ntfyAway: true,
   telegramOn: false,
   telegramToken: '',
   telegramChat: 0,
@@ -426,6 +450,37 @@ export interface RecentProject {
 export interface ShellCheck {
   codexInstalled: boolean
   claudeInstalled: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Git
+
+/** A working copy UzTerm made for an agent, keyed by its path. */
+export interface WorktreeRecord {
+  /** The original repository folder. */
+  repo: string
+  /** The agent's branch: uz/<name>. */
+  branch: string
+  /** The branch it started from, which it merges back into. */
+  base: string
+  createdAt: number
+}
+
+export interface GitInfo {
+  root: string
+  branch: string
+  worktree?: WorktreeRecord
+}
+
+export interface GitChanges extends GitInfo {
+  files: { path: string; added: number; removed: number; status: 'added' | 'modified' | 'deleted' }[]
+  /** Unified diff, untracked files included as new ones. */
+  diff: string
+  truncated: boolean
+  /** Files with uncommitted changes. */
+  uncommitted: number
+  /** Commits on the worktree's branch since it left its base. */
+  commits: number
 }
 
 // ---------------------------------------------------------------------------

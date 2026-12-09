@@ -6,10 +6,11 @@ import { setLang, t, type UiLang } from '../lib/i18n'
 import { applyUiTheme, effectiveTheme, sceneFor } from '../lib/themes'
 import { grid, paneIds, remove, split, uid, swap as swapPanes } from '../lib/layout'
 import { baseName, clock } from '../lib/format'
-import { defaultHome, load, profileForHome, profileHome, resumeAgent, resumeLaunch, type LaunchSpec } from '../lib/launch'
+import { defaultHome, load, newAgentLaunch, profileForHome, profileHome, resumeAgent, resumeLaunch, type LaunchSpec } from '../lib/launch'
 import { focusTerminal } from '../lib/terms'
-import { telegramAgentEvent, telegramReady } from '../lib/telegram'
-import { AGENTS, agentShort } from '@shared/agents'
+import { screenText, telegramAgentEvent, telegramReady, typeInto } from '../lib/telegram'
+import { AGENTS, agentName, agentShort, isAgentKind } from '@shared/agents'
+import { forecast, freeAt, fullWindows, LIMIT_TEXT } from '@shared/forecast'
 
 export type View = 'terminal' | 'vault' | 'usage' | 'accounts' | 'settings'
 
@@ -21,9 +22,24 @@ export type Overlay =
   | { type: 'addAccount' }
   | { type: 'welcome' }
   | { type: 'about' }
-  | { type: 'switchAccount'; paneId: string; mode?: 'switch' | 'fork' }
+  | { type: 'switchAccount'; paneId: string; mode?: 'switch' | 'fork' | 'agent' }
+  | { type: 'changes'; paneId: string }
 
 export type Where = 'tab' | 'right' | 'down'
+
+export interface Parked {
+  since: number
+  /** When to look again: the limit's reset time, when known. */
+  until: number
+  profileId?: string
+}
+
+/** Something in the "waiting for you" list. */
+export interface WaitingItem {
+  paneId: string
+  since: number
+  why: 'permission' | 'question' | 'done' | 'parked'
+}
 
 export interface PaneSpec extends LaunchSpec {
   cwd: string
@@ -53,6 +69,10 @@ export interface AppState {
   saved: Record<string, SessionMeta>
   /** Panes whose agent finished while you were looking elsewhere. */
   attention: Record<string, number>
+  /** Since when each pane's agent has been asking for something. */
+  waitSince: Record<string, number>
+  /** Conversations stopped by a full limit, waiting to carry on when it resets. */
+  parked: Record<string, Parked>
   view: View
   overlay: Overlay | null
   usage: AccountUsage[]
@@ -88,6 +108,8 @@ export const useApp = create<AppState>(() => ({
   metas: {},
   saved: {},
   attention: {},
+  waitSince: {},
+  parked: {},
   view: 'terminal',
   overlay: null,
   usage: [],
@@ -159,6 +181,33 @@ export function paneTitle(paneId: string, s: AppState = get()): string {
 
 export function profileById(id: string | undefined, s: AppState = get()): Profile | undefined {
   return id ? s.profiles.find((p) => p.id === id) : undefined
+}
+
+/**
+ * Panes that need you, the longest waiting first: agents asking for a
+ * permission or an answer, finished ones you haven't looked at, and
+ * conversations waiting for a limit to reset.
+ */
+export function waitingItems(s: AppState = get()): WaitingItem[] {
+  const out: WaitingItem[] = []
+  for (const paneId of Object.keys(s.panes)) {
+    const m = paneMeta(paneId, s)
+    if (!m?.alive) continue
+    if (m.agent?.status === 'waiting') out.push({ paneId, since: s.waitSince[paneId] || s.attention[paneId] || m.agent.statusAt || m.lastOutputAt, why: m.agent.waitingFor === 'permission prompt' ? 'permission' : 'question' })
+    else if (s.parked[paneId]) out.push({ paneId, since: s.parked[paneId].since, why: 'parked' })
+    else if (s.attention[paneId]) out.push({ paneId, since: s.attention[paneId], why: 'done' })
+  }
+  const rank = { permission: 0, question: 0, done: 1, parked: 2 }
+  return out.sort((a, b) => rank[a.why] - rank[b.why] || a.since - b.since)
+}
+
+/** Goes to the pane that has waited longest (then the next one on each press). */
+export function jumpToWaiting(): void {
+  const list = waitingItems()
+  if (!list.length) return
+  const here = activePaneId()
+  const next = list.find((x) => x.paneId !== here) || list[0]
+  focusPane(next.paneId)
 }
 
 // ---------------------------------------------------------------------------
@@ -392,7 +441,11 @@ function removePane(paneId: string): void {
     delete specs[paneId]
     const attention = { ...s.attention }
     delete attention[paneId]
-    if (!tab) return { panes, specs, attention }
+    const parked = { ...s.parked }
+    delete parked[paneId]
+    const waitSince = { ...s.waitSince }
+    delete waitSince[paneId]
+    if (!tab) return { panes, specs, attention, parked, waitSince }
     const root = remove(tab.root, paneId)
     let tabs: TabState[]
     let active = s.activeTab
@@ -404,7 +457,7 @@ function removePane(paneId: string): void {
       tabs = s.tabs.filter((t) => t.id !== tab.id)
       if (active === tab.id) active = tabs[Math.min(idx, tabs.length - 1)]?.id || ''
     }
-    return { panes, specs, attention, tabs, activeTab: active }
+    return { panes, specs, attention, parked, waitSince, tabs, activeTab: active }
   })
   updateBadge()
   if (!get().tabs.length) openTab({ cwd: get().home })
@@ -634,11 +687,12 @@ function autoSwitchCheck(): void {
     const hit = curLoad >= 100 && s.settings.autoSwitchContinue
     const title = paneTitle(paneId, s)
     void switchAccount(paneId, best.p.id, hit ? t('switch.continuePrompt') : undefined).then((err) => {
-      void uz.app.notify({
+      tell({
         title: err ? t('switch.autoFailed', { name: title }) : t('switch.autoTitle', { name: title }),
         body: err || t('switch.autoBody', { from: cur.name, to: best.p.name, pct: Math.round(curLoad) }),
         paneId,
-        silent: !get().settings.notifySound
+        desktop: true,
+        tag: 'arrows_counterclockwise'
       })
     })
   }
@@ -650,6 +704,175 @@ useApp.subscribe((s, prev) => {
   clearTimeout(autoTimer)
   autoTimer = setTimeout(autoSwitchCheck, 300)
 })
+
+// ---------------------------------------------------------------------------
+// Waiting for a full limit to reset, then carrying on
+
+/** Panes the user told not to wait; cleared once their agent works again. */
+const noPark = new Set<string>()
+
+function setParked(paneId: string, p: Parked | null): void {
+  set((s) => {
+    const parked = { ...s.parked }
+    if (p) parked[paneId] = p
+    else delete parked[paneId]
+    return { parked }
+  })
+}
+
+/** Stops waiting for the limit: the conversation stays as it is. */
+export function unpark(paneId: string): void {
+  noPark.add(paneId)
+  setParked(paneId, null)
+}
+
+/** True when another account of the same agent has room to take the conversation. */
+function hasRoomElsewhere(paneId: string, s: AppState): boolean {
+  return switchTargets(paneId, s).some((p) => p.auth !== 'apikey' && load(s.usage.find((u) => u.profileId === p.id)) < Math.min(100, s.settings.autoSwitchAt))
+}
+
+/**
+ * A Claude Code or Codex conversation that stopped because its account's
+ * limit is full (its screen says so), with no other account to move to,
+ * waits; when the limit has reset it is told to carry on.
+ */
+function limitCheck(): void {
+  const s = get()
+  const now = Date.now()
+  for (const paneId of Object.keys(s.parked)) {
+    const meta = paneMeta(paneId, s)
+    if (!s.settings.limitWait || !meta?.alive || !meta.agent || meta.agent.status === 'busy') setParked(paneId, null)
+  }
+  if (!s.settings.limitWait) return
+  for (const paneId of Object.keys(s.panes)) {
+    const meta = paneMeta(paneId, s)
+    const agent = meta?.agent
+    if (!meta?.alive || !agent?.sessionId || !AGENTS[agent.kind].accounts) continue
+    if (agent.status === 'busy') noPark.delete(paneId)
+    if (agent.status !== 'idle') continue
+    const profile = paneProfile(paneId, s)
+    const usage = s.usage.find((u) => u.profileId === profile?.id)
+    const parked = s.parked[paneId]
+    if (parked) {
+      if (now < parked.until) continue
+      // Time's up: fresh numbers first (once a minute at most), then go on or wait more.
+      if (now - lastForcedUsage > 60_000 && (!usage?.fetchedAt || usage.fetchedAt < parked.until)) {
+        lastForcedUsage = now
+        void refreshUsage(true)
+        continue
+      }
+      if (usage?.state === 'ok' && !fullWindows(usage).length) {
+        setParked(paneId, null)
+        typeInto(paneId, t('limit.continuePrompt'))
+        tell({ title: t('limit.resumed', { name: paneTitle(paneId, s) }), body: t('limit.resumedBody', { account: profile?.name || agentShort(agent.kind) }), paneId, desktop: s.settings.notifyAgentDone, tag: 'arrow_forward' })
+      } else setParked(paneId, { ...parked, until: Math.max(now + 60_000, (freeAt(usage) || now + 10 * 60_000) + 60_000) })
+      continue
+    }
+    if (noPark.has(paneId) || !fullWindows(usage).length) continue
+    if (s.settings.autoSwitch && hasRoomElsewhere(paneId, s)) continue
+    if (!LIMIT_TEXT.test(screenText(paneId, 14))) continue
+    const until = (freeAt(usage) || now + 15 * 60_000) + 60_000
+    setParked(paneId, { since: now, until, profileId: profile?.id })
+    tell({
+      title: t('limit.parked', { name: paneTitle(paneId, s) }),
+      body: t('limit.parkedBody', { account: profile?.name || agentShort(agent.kind), time: clock(until) }),
+      paneId,
+      desktop: s.settings.notifyAgentDone,
+      tag: 'hourglass'
+    })
+  }
+}
+
+let limitTimer: ReturnType<typeof setTimeout> | undefined
+useApp.subscribe((s, prev) => {
+  if (s.usage === prev.usage && s.metas === prev.metas && s.settings === prev.settings) return
+  clearTimeout(limitTimer)
+  limitTimer = setTimeout(() => {
+    limitCheck()
+    limitWarnCheck()
+  }, 500)
+})
+setInterval(limitCheck, 30_000)
+
+/** Warnings already given, by account, window and reset time. */
+const warned = new Set<string>()
+
+/** Tells once per window when an account will run out before its limit resets. */
+function limitWarnCheck(): void {
+  const s = get()
+  if (!s.settings.limitWarn) return
+  const now = Date.now()
+  for (const p of s.profiles) {
+    if (p.hidden || (p.kind !== 'claude' && p.kind !== 'codex')) continue
+    const u = s.usage.find((x) => x.profileId === p.id)
+    if (u?.state !== 'ok') continue
+    for (const w of u.windows) {
+      if ((w.key !== 'session' && w.key !== 'weekly') || w.percent >= 100) continue
+      const f = forecast(w, now)
+      if (!f || f.fillAt - now > (w.key === 'session' ? 45 * 60_000 : 24 * 3600_000)) continue
+      const key = `${p.id}:${w.key}:${w.resetsAt}`
+      if (warned.has(key)) continue
+      warned.add(key)
+      tell({
+        title: t('limit.warnTitle', { name: p.name }),
+        body: t('limit.warnBody', { window: t(w.key === 'session' ? 'usage.session' : 'usage.weekly'), pct: Math.round(w.percent), fill: clock(f.fillAt), reset: clock(f.resetAt) }),
+        desktop: true,
+        tag: 'hourglass'
+      })
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Handing a conversation to another agent
+
+/**
+ * Continues the pane's Claude Code or Codex work with another agent (Codex,
+ * Claude Code, Gemini, OpenCode…): what was asked and done so far is written
+ * to a brief, the agent stops, and the new one starts in the same pane and
+ * folder reading the brief. The old conversation stays in the vault.
+ */
+export async function moveToAgent(paneId: string, profileId: string): Promise<string | null> {
+  const s = get()
+  const pane = s.panes[paneId]
+  const meta = paneMeta(paneId, s)
+  const agent = meta?.agent
+  const to = profileById(profileId, s)
+  if (!pane || !agent?.sessionId || !to || !isAgentKind(to.kind)) return t('switch.noAgent')
+  if (agent.kind !== 'claude' && agent.kind !== 'codex') return t('handover.unsupported')
+  const cwd = agent.cwd || meta?.cwd || s.home
+  let file: string
+  try {
+    file = await uz.agent.brief(agent.kind, agent.sessionId, agent.home || defaultHome(agent.kind, s.home), cwd)
+  } catch (e) {
+    return ipcError(e)
+  }
+  replacing.add(pane.sessionId)
+  setTimeout(() => replacing.delete(pane.sessionId), 15000)
+  await uz.pty.kill(pane.sessionId).catch(() => undefined)
+  await new Promise((r) => setTimeout(r, 400))
+  const prompt = `Another coding agent (${agentName(agent.kind)}) was working on a task in this folder and had to stop. Read ${file} first: it holds what was asked and what was done. Then look at the files as they are now (git status and git diff) and carry on from where it stopped, without redoing finished work.`
+  const spec: PaneSpec = { cwd, ...newAgentLaunch(to, 'new', prompt) }
+  noPark.delete(paneId)
+  set((st) => {
+    const parked = { ...st.parked }
+    delete parked[paneId]
+    return {
+      parked,
+      panes: st.panes[paneId] ? { ...st.panes, [paneId]: { ...st.panes[paneId], sessionId: uid(), profileId: to.id } } : st.panes,
+      specs: { ...st.specs, [paneId]: spec }
+    }
+  })
+  focusPane(paneId)
+  return null
+}
+
+/** Accounts of other agents a pane's conversation could be handed to. */
+export function handoverTargets(paneId: string, s: AppState = get()): Profile[] {
+  const agent = paneMeta(paneId, s)?.agent
+  if (!agent?.sessionId || (agent.kind !== 'claude' && agent.kind !== 'codex')) return []
+  return s.profiles.filter((p) => !p.hidden && isAgentKind(p.kind) && p.kind !== agent.kind)
+}
 
 export function closeTab(tabId: string = get().activeTab, force = false): void {
   const tab = get().tabs.find((t) => t.id === tabId)
@@ -1086,6 +1309,18 @@ function isWatched(paneId: string): boolean {
   return s.windowFocused && s.view === 'terminal' && activePaneId(s) === paneId
 }
 
+/**
+ * A desktop notification (when `desktop`) and, with ntfy on, a push to the
+ * phone: always, or only while the window is in the background.
+ */
+function tell(o: { title: string; body: string; paneId?: string; desktop: boolean; urgent?: boolean; tag?: string }): void {
+  const s = get()
+  if (o.desktop) void uz.app.notify({ title: o.title, body: o.body, paneId: o.paneId, silent: !s.settings.notifySound })
+  if (s.settings.ntfyOn && s.settings.ntfyTopic.trim() && (!s.settings.ntfyAway || !s.windowFocused)) {
+    void uz.app.ntfy({ title: o.title, body: o.body, priority: o.urgent ? 4 : 3, tags: o.tag ? [o.tag] : undefined })
+  }
+}
+
 function agentFinished(paneId: string, meta: SessionMeta): void {
   if (isWatched(paneId)) return
   const s = get()
@@ -1096,11 +1331,12 @@ function agentFinished(paneId: string, meta: SessionMeta): void {
   telegramAgentEvent(paneId, meta, 'done')
   if (!s.settings.notifyAgentDone) return
   const profile = paneProfile(paneId, s)
-  void uz.app.notify({
+  tell({
     title: t('notify.done', { name: paneTitle(paneId, s) }),
     body: t('notify.doneBody', { project: baseName(meta.agent?.cwd || meta.cwd, s.home), account: profile?.name || agentShort(meta.agent?.kind, 'Claude') }),
     paneId,
-    silent: !s.settings.notifySound
+    desktop: true,
+    tag: 'white_check_mark'
   })
 }
 
@@ -1115,12 +1351,24 @@ function agentWaiting(paneId: string, meta: SessionMeta): void {
   if (!s.settings.notifyAgentWaiting) return
   const profile = paneProfile(paneId, s)
   const permission = meta.agent?.waitingFor === 'permission prompt'
-  void uz.app.notify({
+  tell({
     title: t(permission ? 'notify.permission' : 'notify.question', { name: paneTitle(paneId, s) }),
     body: t('notify.doneBody', { project: baseName(meta.agent?.cwd || meta.cwd, s.home), account: profile?.name || agentShort(meta.agent?.kind, 'Claude') }),
     paneId,
-    silent: !s.settings.notifySound
+    desktop: true,
+    urgent: true,
+    tag: 'raising_hand'
   })
+}
+
+/** A program in the pane asked for a notification (OSC 9, 777 or 99). Agents have their own. */
+function programNotice(paneId: string, meta: SessionMeta): void {
+  const s = get()
+  if (!s.settings.programNotify || !meta.notice || meta.agent || isWatched(paneId)) return
+  set({ attention: { ...s.attention, [paneId]: Date.now() } })
+  updateBadge()
+  void uz.app.bounce()
+  tell({ title: meta.notice.title || paneTitle(paneId, s), body: meta.notice.body, paneId, desktop: true, tag: 'bell' })
 }
 
 /** With auto switch on, a stopped agent on a nearly full account gets fresh numbers (once a minute at most). */
@@ -1141,6 +1389,16 @@ uz.pty.onMeta((id, meta) => {
   const paneId = paneBySession(id)
   if (!paneId) return
   if (meta.agent?.sessionId) lastAgent.set(paneId, { kind: meta.agent.kind, sessionId: meta.agent.sessionId, home: meta.agent.home, cwd: meta.agent.cwd })
+  const waiting = meta.agent?.status === 'waiting'
+  if (waiting !== !!get().waitSince[paneId]) {
+    set((s) => {
+      const waitSince = { ...s.waitSince }
+      if (waiting) waitSince[paneId] = Date.now()
+      else delete waitSince[paneId]
+      return { waitSince }
+    })
+  }
+  if (meta.notice && meta.notice.at > (prev?.notice?.at || 0) && Date.now() - meta.notice.at < 15_000) programNotice(paneId, meta)
   if (meta.agent?.status === 'waiting' && prev?.agent?.status !== 'waiting') agentWaiting(paneId, meta)
   else if (prev?.agent?.status === 'busy' && meta.agent?.status === 'idle') agentFinished(paneId, meta)
   else if (prev?.agent && !meta.agent && prev.agent.status === 'busy') agentFinished(paneId, meta)
@@ -1206,7 +1464,7 @@ async function refreshSpend(): Promise<void> {
   const list = new Map<string, { kind: AgentKind; sessionId: string; home?: string }>()
   for (const id of Object.keys(s.panes)) {
     const a = paneMeta(id, s)?.agent
-    if (a?.sessionId && a.kind !== 'gemini') list.set(a.sessionId, { kind: a.kind, sessionId: a.sessionId, home: a.home })
+    if (a?.sessionId && (a.kind === 'claude' || a.kind === 'codex' || a.kind === 'opencode')) list.set(a.sessionId, { kind: a.kind, sessionId: a.sessionId, home: a.home })
   }
   if (!list.size) return
   spendBusy = true

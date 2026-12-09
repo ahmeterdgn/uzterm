@@ -1,6 +1,7 @@
 // Looks at the process tree of every session: CPU/memory, the program in the
 // foreground and AI agents (Claude Code, Codex) with their conversation ids.
 
+import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { basename, join } from 'node:path'
@@ -103,6 +104,13 @@ export function agentKindOf(command: string): AgentKind | null {
   if (exe === 'codex' || /@openai\/codex\/bin\/codex(\.js)?"?(\s|$)/.test(cmd)) return 'codex'
   if (exe === 'gemini' || /@google\/gemini-cli(-[\w-]+)?\/(dist|bundle)\/[\w./-]*\.m?js"?(\s|$)/.test(cmd)) return 'gemini'
   if (exe === 'opencode' || exe === 'opencode2' || /\/opencode-ai\/bin\/opencode(\.js)?"?(\s|$)|\/opencode-(darwin|linux|windows)-[\w-]+\/bin\/opencode/.test(cmd)) return 'opencode'
+  if (exe === 'agy') return 'antigravity'
+  // Cursor's launcher runs its bundled node with argv[0] kept as "agent" or "cursor-agent".
+  if (exe === 'cursor-agent' || /\/cursor-agent\/versions\/[^/]+\/index\.js"?(\s|$)/.test(cmd)) return 'cursor'
+  if (exe === 'grok' || exe === 'gork' || /\/\.grok\/(downloads\/grok-|bin\/agent)/.test(firstToken(command))) return 'grok'
+  // Grok also installs an "agent" command; Cursor's shows its index.js (above).
+  if (exe === 'agent' && !/cursor/i.test(cmd)) return 'grok'
+  if (exe === 'copilot' || /@github\/copilot(-[\w-]+)?\/|\/bin\/copilot"?(\s|$)/.test(cmd)) return 'copilot'
   return null
 }
 
@@ -155,7 +163,21 @@ export class AgentResolver {
     if (kind === 'claude') return this.resolveClaude(pid)
     if (kind === 'codex') return this.resolveCodex(pid, startedCwd)
     if (kind === 'gemini') return this.resolveGemini(pid, startedCwd)
-    return this.resolveOpencode(pid, startedCwd)
+    if (kind === 'opencode') return this.resolveOpencode(pid, startedCwd)
+    return this.resolveOther(pid, kind, startedCwd)
+  }
+
+  private otherCache = new Map<number, { at: number; info: Partial<AgentInfo> }>()
+
+  /** Antigravity, Grok, Copilot and Cursor: the conversation of this folder from their files. */
+  private async resolveOther(pid: number, kind: AgentKind, cwd: string): Promise<AgentInfo> {
+    const cached = this.otherCache.get(pid)
+    if (cached && Date.now() - cached.at < 10000) return { kind, pid, cwd, status: 'unknown', ...cached.info }
+    const home = agentDataHome(kind)
+    const sessionId = cwd ? await latestConversation(kind, home, cwd).catch(() => undefined) : undefined
+    const info: Partial<AgentInfo> = sessionId ? { sessionId, home } : {}
+    this.otherCache.set(pid, { at: Date.now(), info })
+    return { kind, pid, cwd, status: 'unknown', ...info }
   }
 
   opencodeHome = opencodeDataDir()
@@ -285,7 +307,79 @@ export class AgentResolver {
     for (const pid of this.codexCache.keys()) if (!alive.has(pid)) this.codexCache.delete(pid)
     for (const pid of this.geminiCache.keys()) if (!alive.has(pid)) this.geminiCache.delete(pid)
     for (const pid of this.opencodeCache.keys()) if (!alive.has(pid)) this.opencodeCache.delete(pid)
+    for (const pid of this.otherCache.keys()) if (!alive.has(pid)) this.otherCache.delete(pid)
   }
+}
+
+/** Where Antigravity, Grok, Copilot and Cursor keep their conversations. */
+export function agentDataHome(kind: AgentKind, env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
+  if (kind === 'antigravity') return join(home, '.gemini', 'antigravity-cli')
+  if (kind === 'grok') return env.GROK_HOME || join(home, '.grok')
+  if (kind === 'copilot') return env.COPILOT_HOME || join(home, '.copilot')
+  if (kind === 'cursor') return env.CURSOR_CONFIG_DIR || (env.XDG_CONFIG_HOME ? join(env.XDG_CONFIG_HOME, 'cursor') : join(home, '.cursor'))
+  return home
+}
+
+/** The newest folder inside `dir` (by change time), or undefined. */
+async function newestDir(dir: string): Promise<{ name: string; path: string } | undefined> {
+  let best: { name: string; path: string; t: number } | undefined
+  for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    if (!e.isDirectory()) continue
+    const path = join(dir, e.name)
+    const st = await fs.stat(path).catch(() => null)
+    if (st && (!best || st.mtimeMs > best.t)) best = { name: e.name, path, t: st.mtimeMs }
+  }
+  return best
+}
+
+/**
+ * The id of the conversation last used in folder `cwd`:
+ * - Antigravity: `cache/last_conversations.json` maps folders to ids;
+ * - Grok: `sessions/<url-encoded folder>/<id>/` (long folders: a slug with a `.cwd` file);
+ * - Copilot: `session-state/<id>/workspace.yaml` names the folder;
+ * - Cursor: `chats/<md5 of the folder>/<id>/`.
+ */
+export async function latestConversation(kind: AgentKind, home: string, cwd: string): Promise<string | undefined> {
+  if (kind === 'antigravity') {
+    const map = JSON.parse(await fs.readFile(join(home, 'cache', 'last_conversations.json'), 'utf8'))
+    const id = map?.[cwd]
+    return typeof id === 'string' ? id : undefined
+  }
+  if (kind === 'grok') {
+    const root = join(home, 'sessions')
+    let dir = join(root, encodeURIComponent(cwd))
+    if (!(await fs.stat(dir).catch(() => null))) {
+      dir = ''
+      for (const e of await fs.readdir(root).catch(() => [])) {
+        const named = await fs.readFile(join(root, e, '.cwd'), 'utf8').catch(() => '')
+        if (named.trim() === cwd) {
+          dir = join(root, e)
+          break
+        }
+      }
+      if (!dir) return undefined
+    }
+    return (await newestDir(dir))?.name
+  }
+  if (kind === 'copilot') {
+    const root = join(home, 'session-state')
+    const dirs: { name: string; t: number }[] = []
+    for (const e of await fs.readdir(root, { withFileTypes: true }).catch(() => [])) {
+      if (!e.isDirectory()) continue
+      const st = await fs.stat(join(root, e.name)).catch(() => null)
+      if (st) dirs.push({ name: e.name, t: st.mtimeMs })
+    }
+    for (const d of dirs.sort((a, b) => b.t - a.t).slice(0, 40)) {
+      const yaml = await fs.readFile(join(root, d.name, 'workspace.yaml'), 'utf8').catch(() => '')
+      const m = /^cwd:\s*["']?(.+?)["']?\s*$/m.exec(yaml)
+      if (m && m[1] === cwd) return /^id:\s*["']?([\w-]+)/m.exec(yaml)?.[1] || d.name
+    }
+    return undefined
+  }
+  if (kind === 'cursor') {
+    return (await newestDir(join(home, 'chats', createHash('md5').update(cwd).digest('hex'))))?.name
+  }
+  return undefined
 }
 
 /** Current working directories of many processes: `lsof` on macOS, /proc on Linux (Windows does not tell). */
@@ -342,6 +436,19 @@ export class ActivityTracker {
   forget(id: string): void {
     this.state.delete(id)
   }
+}
+
+/**
+ * An OSC 7501 report (Antigravity, Copilot CLI, Grok Build) as an agent
+ * status: working is busy, blocked waits for you, the rest is idle.
+ */
+export function programAgentStatus(p: { state: string; kind?: string; msg?: string }): { status: 'busy' | 'idle' | 'waiting'; waitingFor?: string } | undefined {
+  if (/^(working|busy|running|thinking)$/.test(p.state)) return { status: 'busy' }
+  if (/^(blocked|waiting|input|attention|action-required)$/.test(p.state)) {
+    return { status: 'waiting', waitingFor: /permission|approv|confirm/i.test(p.kind || '') ? 'permission prompt' : p.msg || p.kind || undefined }
+  }
+  if (/^(idle|done|error|failed|ready|stopped)$/.test(p.state)) return { status: 'idle' }
+  return undefined
 }
 
 /**

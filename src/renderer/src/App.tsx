@@ -9,6 +9,7 @@ import {
   closeTab,
   cyclePane,
   cycleTab,
+  jumpToWaiting,
   openOverlay,
   openTab,
   refreshUsage,
@@ -26,6 +27,7 @@ import { terms } from './lib/terms'
 import { handleAppKey } from './lib/keys'
 import { t, useLang } from './lib/i18n'
 import { Sidebar } from './components/Sidebar'
+import { ChangesDialog } from './components/ChangesDialog'
 import { TabBar } from './components/TabBar'
 import { Workspace } from './components/Workspace'
 import { StatusBar } from './components/StatusBar'
@@ -128,6 +130,13 @@ function runMenu(cmd: string): void {
       return cycleTab(-1)
     case 'nextPane':
       return cyclePane(1)
+    case 'jumpWaiting':
+      return jumpToWaiting()
+    case 'changes': {
+      const id = activePaneId()
+      if (id) openOverlay({ type: 'changes', paneId: id })
+      return
+    }
   }
 }
 
@@ -182,6 +191,8 @@ function Overlays() {
       return <AboutDialog />
     case 'switchAccount':
       return <SwitchAccountDialog paneId={overlay.paneId} mode={overlay.mode} />
+    case 'changes':
+      return <ChangesDialog paneId={overlay.paneId} />
   }
 }
 

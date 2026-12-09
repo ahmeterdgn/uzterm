@@ -26,7 +26,16 @@ const api = {
   },
   agent: {
     handoff: (kind: string, sessionId: string, from: string, to: string) => invoke('agent:handoff', kind, sessionId, from, to),
-    spend: (list: { kind: string; sessionId: string; home?: string }[]) => invoke('agent:spend', list)
+    spend: (list: { kind: string; sessionId: string; home?: string }[]) => invoke('agent:spend', list),
+    brief: (kind: string, sessionId: string, home: string, cwd: string) => invoke('agent:brief', kind, sessionId, home, cwd)
+  },
+  git: {
+    info: (cwd: string) => invoke('git:info', cwd),
+    changes: (cwd: string) => invoke('git:changes', cwd),
+    worktree: (cwd: string, name: string) => invoke('git:worktree', cwd, name),
+    commit: (cwd: string, message: string) => invoke('git:commit', cwd, message),
+    merge: (path: string) => invoke('git:merge', path),
+    remove: (path: string) => invoke('git:remove', path)
   },
   tools: {
     onAsk: (cb: (id: number, req: unknown) => void) => on('tools:ask', cb),
@@ -93,6 +102,7 @@ const api = {
     openFile: (p: string) => invoke('app:openFile', p),
     notify: (o: { title: string; body: string; paneId?: string; silent?: boolean }) => invoke('app:notify', o),
     testNotify: (o: { title: string; body: string }) => invoke('app:testNotify', o),
+    ntfy: (o: { title: string; body: string; priority?: number; tags?: string[]; test?: boolean }) => invoke('app:ntfy', o),
     notifySettings: () => invoke('app:notifySettings'),
     badge: (n: number) => invoke('app:badge', n),
     bounce: () => invoke('app:bounce'),

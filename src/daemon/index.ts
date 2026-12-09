@@ -11,7 +11,7 @@ import { LineSplitter } from '../shared/lines'
 import { PROTOCOL, type AttachReply, type ClientMsg, type DaemonMsg, type ListReply } from '../shared/protocol'
 import type { AgentInfo, AgentKind, CreateSessionOptions, DaemonStatus, SessionMeta } from '../shared/types'
 import { Session } from './session'
-import { ActivityTracker, AgentResolver, titleStatus, childrenIndex, cwdsOf, descendants, isShellHelper, processTable, programName, agentKindOf, reniceTree } from './watch'
+import { ActivityTracker, AgentResolver, programAgentStatus, titleStatus, childrenIndex, cwdsOf, descendants, isShellHelper, processTable, programName, agentKindOf, reniceTree } from './watch'
 
 const VERSION = process.env.UZTERM_VERSION || '1.0.0'
 const IDLE_EXIT_MS = 15 * 60 * 1000
@@ -401,8 +401,15 @@ async function watch(): Promise<void> {
 
       let agent: AgentInfo | null = null
       if (agentProc) agent = await resolver.resolve(agentProc.pid, agentProc.kind, m.cwd)
+      // A report left by an agent that has quit must not speak for the next one.
+      else if (m.program) m.program = undefined
+      const fromProgram = agent && m.program && agent.status === 'unknown' ? programAgentStatus(m.program) : undefined
       const fromTitle = agent?.kind === 'gemini' ? titleStatus(m.title) : undefined
-      if (agent && fromTitle) {
+      if (agent && fromProgram) {
+        agent.status = fromProgram.status
+        agent.waitingFor = fromProgram.waitingFor
+        activity.forget(m.id)
+      } else if (agent && fromTitle) {
         agent.status = fromTitle
         if (fromTitle === 'waiting') agent.waitingFor = 'permission prompt'
         activity.forget(m.id)

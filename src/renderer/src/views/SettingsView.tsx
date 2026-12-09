@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bell, Bot, ExternalLink, FolderOpen, FolderPlus, Palette, Power, RotateCw, ScrollText, Send, Server, Settings as Cog, SlidersHorizontal, SquareTerminal, X } from 'lucide-react'
+import { Bell, Bot, ExternalLink, FolderOpen, Smartphone, FolderPlus, Palette, Power, RotateCw, ScrollText, Send, Server, Settings as Cog, SlidersHorizontal, SquareTerminal, X } from 'lucide-react'
 import type { DaemonStatus, Settings } from '@shared/types'
 import { uz } from '../api'
 import { updateSettings, useApp } from '../store/app'
@@ -33,6 +33,73 @@ function Row({ label, children, hint }: { label: string; children: React.ReactNo
       </div>
       <div className="set-control">{children}</div>
     </div>
+  )
+}
+
+/** A topic nobody guesses: ntfy topics are public to whoever knows the name. */
+function randomTopic(): string {
+  const a = new Uint8Array(9)
+  crypto.getRandomValues(a)
+  return 'uzterm-' + Array.from(a, (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('')
+}
+
+function NtfyCard() {
+  const s = useApp((st) => st.settings)
+  const [topic, setTopic] = useState(s.ntfyTopic)
+  const [server, setServer] = useState(s.ntfyServer)
+  const [result, setResult] = useState<string | null>(null)
+  useEffect(() => setTopic(s.ntfyTopic), [s.ntfyTopic])
+  useEffect(() => setServer(s.ntfyServer), [s.ntfyServer])
+  useEffect(() => {
+    if (s.ntfyOn && !s.ntfyTopic) void updateSettings({ ntfyTopic: randomTopic() })
+  }, [s.ntfyOn])
+  return (
+    <section className="set-card">
+      <h3>
+        <Smartphone size={14} /> {t('set.ntfy')}
+      </h3>
+      <Toggle k="ntfyOn" label={t('set.ntfyOn')} />
+      <p className="muted small">{t('set.ntfyHint')}</p>
+      {s.ntfyOn && (
+        <>
+          <Row label={t('set.ntfyTopic')} hint={t('set.ntfyTopicHint')}>
+            <input
+              className="input mono"
+              value={topic}
+              spellCheck={false}
+              onChange={(e) => setTopic(e.target.value.replace(/[^\w-]/g, ''))}
+              onBlur={() => topic !== s.ntfyTopic && void updateSettings({ ntfyTopic: topic })}
+            />
+            <button className="btn ghost small" title={t('set.ntfyNew')} onClick={() => void updateSettings({ ntfyTopic: randomTopic() })}>
+              <RotateCw size={13} />
+            </button>
+          </Row>
+          <Row label={t('set.ntfyServer')} hint={t('set.ntfyServerHint')}>
+            <input className="input mono" value={server} spellCheck={false} onChange={(e) => setServer(e.target.value)} onBlur={() => server.trim() !== s.ntfyServer && void updateSettings({ ntfyServer: server.trim() || 'https://ntfy.sh' })} />
+          </Row>
+          <Toggle k="ntfyAway" label={t('set.ntfyAway')} />
+          <div className="service-actions">
+            <button
+              className="btn ghost small"
+              disabled={!s.ntfyTopic}
+              onClick={async () => setResult(await uz.app.ntfy({ title: t('set.ntfyTestTitle'), body: t('set.ntfyTestBody'), test: true, tags: ['wave'] }).catch((e) => String(e)))}
+            >
+              <Send size={13} /> {t('set.ntfyTest')}
+            </button>
+            {s.ntfyTopic && (
+              <a className="muted small" href={`${(s.ntfyServer || 'https://ntfy.sh').replace(/\/+$/, '')}/${s.ntfyTopic}`} onClick={(e) => {
+                e.preventDefault()
+                void uz.app.openExternal(`${(s.ntfyServer || 'https://ntfy.sh').replace(/\/+$/, '')}/${s.ntfyTopic}`)
+              }}>
+                {(s.ntfyServer || 'https://ntfy.sh').replace(/^https?:\/\//, '').replace(/\/+$/, '')}/{s.ntfyTopic}
+              </a>
+            )}
+          </div>
+          {result && <p className="muted small">{result === 'ok' ? t('set.ntfySent') : t('set.ntfyFailed', { error: result })}</p>}
+          <p className="muted small">{t('set.ntfyPrivacy')}</p>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -263,6 +330,8 @@ function AgentsGroup() {
             <Toggle k="autoSwitchContinue" label={t('set.autoSwitchContinue')} />
           </>
         )}
+        <Toggle k="limitWait" label={t('set.limitWait')} hint={t('set.limitWaitHint')} />
+        <Toggle k="limitWarn" label={t('set.limitWarn')} />
       </section>
     </>
   )
@@ -278,6 +347,7 @@ function NotifyGroup() {
         <Toggle k="notifyAgentDone" label={t('set.notify')} />
         <Toggle k="notifyAgentWaiting" label={t('set.notifyWaiting')} />
         <Toggle k="notifySound" label={t('set.notifySound')} />
+        <Toggle k="programNotify" label={t('set.programNotify')} hint={t('set.programNotifyHint')} />
         <div className="service-actions">
           <button
             className="btn ghost small"
@@ -296,6 +366,7 @@ function NotifyGroup() {
         </div>
         <p className="muted small">{test && test !== 'ok' ? t('set.notifyTest.failed', { error: test }) : t(platform === 'darwin' ? 'set.notifyTest.hint.mac' : 'set.notifyTest.hint')}</p>
       </section>
+      <NtfyCard />
       <TelegramCard />
     </>
   )

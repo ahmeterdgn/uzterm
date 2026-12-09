@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
-import { ArrowLeftRight, Columns2, GitFork, GripVertical, Maximize2, Minimize2, Rows2, Search, SquareArrowOutUpRight, X } from 'lucide-react'
+import { ArrowLeftRight, Columns2, FileDiff, GitBranch, GitFork, GripVertical, Hourglass, Maximize2, Minimize2, Rows2, Search, SquareArrowOutUpRight, X } from 'lucide-react'
 import type { PaneNode, TabState } from '@shared/types'
-import { closePane, focusPane, openOverlay, paneMeta, paneProfile, paneTitle, paneToTab, splitPane, tabOfPane, toggleZoomPane, useApp, renamePane, movePaneTo, zoomedPane, type DropZone } from '../store/app'
+import { closePane, focusPane, openOverlay, paneCwd, unpark, paneMeta, paneProfile, paneTitle, paneToTab, splitPane, tabOfPane, toggleZoomPane, useApp, renamePane, movePaneTo, zoomedPane, type DropZone } from '../store/app'
 import { terms } from '../lib/terms'
 import { paneIds, setSizes } from '../lib/layout'
-import { baseName } from '../lib/format'
+import { baseName, clock } from '../lib/format'
+import { useGitInfo } from '../lib/git'
 import { t, useLang, kbd } from '../lib/i18n'
 import { TerminalPane } from './TerminalPane'
 import { Scene } from './Scene'
@@ -110,6 +111,9 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
   const cwdName = baseName(meta?.agent?.cwd || meta?.cwd, home)
   const canSwitch = !!meta?.alive && !!meta.agent?.sessionId
   const spend = useApp((s) => (meta?.agent?.sessionId ? s.spend[meta.agent.sessionId] : undefined))
+  const parked = useApp((s) => s.parked[paneId])
+  const cwd = useApp((s) => paneCwd(paneId, s))
+  const repo = useGitInfo(meta?.alive ? cwd : undefined)
   const shared = useApp((s) => {
     const tab = tabOfPane(paneId, s)
     return !!tab && tab.root.type !== 'pane'
@@ -161,6 +165,27 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
       )}
       {cwdName !== title && <span className="pane-header-cwd">{cwdName}</span>}
       {cwdName === title && <span className="grow" />}
+      {repo?.worktree && (
+        <span
+          className="pane-header-branch"
+          title={t('git.branchHint', { branch: repo.branch, base: repo.worktree.base })}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={() => openOverlay({ type: 'changes', paneId })}
+        >
+          <GitBranch size={11} /> {repo.branch}
+        </span>
+      )}
+      {parked && (
+        <span className="pane-header-parked" title={t('limit.parkedHint')} onMouseDown={(e) => e.stopPropagation()}>
+          <Hourglass size={11} />
+          <span className="pane-header-parked-text" onClick={() => openOverlay({ type: 'switchAccount', paneId, mode: 'agent' })}>
+            {t('wait.parked', { time: clock(parked.until) })}
+          </span>
+          <button className="icon-btn" title={t('limit.cancel')} onClick={() => unpark(paneId)}>
+            <X size={11} />
+          </button>
+        </span>
+      )}
       {spend && (spend.cost !== undefined ? spend.cost >= 0.01 : spend.tokens > 0) && (
         <span className="pane-header-spend" title={spendDetails(spend)}>
           {spendLabel(spend)}
@@ -196,6 +221,11 @@ function PaneHeader({ paneId, active, zoomed }: { paneId: string; active: boolea
         {canSwitch && meta?.agent?.kind === 'claude' && (
           <button className="icon-btn" title={t('fork.title')} onMouseDown={(e) => e.stopPropagation()} onClick={() => openOverlay({ type: 'switchAccount', paneId, mode: 'fork' })}>
             <GitFork size={13} />
+          </button>
+        )}
+        {repo && (
+          <button className="icon-btn" title={kbd(`${t('git.changes')} ⇧⌘E`)} onMouseDown={(e) => e.stopPropagation()} onClick={() => openOverlay({ type: 'changes', paneId })}>
+            <FileDiff size={13} />
           </button>
         )}
         {shared && (

@@ -49,6 +49,8 @@ const T = {
     nextTab: 'Next Tab',
     prevTab: 'Previous Tab',
     nextPane: 'Next Pane',
+    jumpWaiting: 'Go to Agent Waiting for You',
+    changes: 'Show Changes…',
     help: 'Help',
     github: 'UzTerm on GitHub',
     dev: 'Developer Tools'
@@ -98,6 +100,8 @@ const T = {
     nextTab: 'Sonraki Sekme',
     prevTab: 'Önceki Sekme',
     nextPane: 'Sonraki Panel',
+    jumpWaiting: 'Seni Bekleyen Ajana Git',
+    changes: 'Değişiklikleri Göster…',
     help: 'Yardım',
     github: "GitHub'da UzTerm",
     dev: 'Geliştirici Araçları'
@@ -162,6 +166,7 @@ export function buildMenu(lang: L, win: () => BrowserWindow | null, onQuitStop: 
         item(t.relax, undefined, 'relax'),
         item(t.switchAccount, 'CmdOrCtrl+Shift+S', 'switchAccount'),
         item(t.fork, 'CmdOrCtrl+Shift+K', 'fork'),
+        item(t.changes, 'CmdOrCtrl+Shift+E', 'changes'),
         { type: 'separator' },
         item(t.closePane, 'CmdOrCtrl+W', 'closePane'),
         item(t.closeTab, 'CmdOrCtrl+Shift+W', 'closeTab')
@@ -212,6 +217,7 @@ export function buildMenu(lang: L, win: () => BrowserWindow | null, onQuitStop: 
         item(t.nextTab, 'CmdOrCtrl+Shift+]', 'nextTab'),
         item(t.prevTab, 'CmdOrCtrl+Shift+[', 'prevTab'),
         item(t.nextPane, 'CmdOrCtrl+]', 'nextPane'),
+        item(t.jumpWaiting, 'CmdOrCtrl+J', 'jumpWaiting'),
         { type: 'separator' },
         { role: 'front' }
       ]

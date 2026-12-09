@@ -3,6 +3,7 @@ import * as pty from 'node-pty'
 import { Terminal } from '@xterm/headless'
 import { SerializeAddon } from '@xterm/addon-serialize'
 import type { CreateSessionOptions, SessionMeta } from '../shared/types'
+import { oscNotice, programStatus } from './osc'
 
 /** Environment variables of the terminal UzTerm was started from, which must not leak into new shells. */
 const STRIP_EXACT = new Set([
@@ -125,7 +126,9 @@ export class Session {
       COLORTERM: 'truecolor',
       TERM_PROGRAM: 'UzTerm',
       TERM_PROGRAM_VERSION: version,
-      UZTERM_SESSION: opts.id
+      UZTERM_SESSION: opts.id,
+      // Antigravity reports working / waiting / done over OSC 7501 when told the terminal reads it.
+      AGY_CLI_OSC7501: process.env.AGY_CLI_OSC7501 || 'on'
     }
 
     this.proc = pty.spawn(shell, shellArgs(shell), {
@@ -195,6 +198,26 @@ export class Session {
       this.meta.bellAt = Date.now()
       this.hooks.onMeta(this)
     })
+    // What an agent says it is doing: "state=working:app=copilot", "state=blocked:kind=permission:msg=<base64>".
+    this.term.parser.registerOscHandler(7501, (data) => {
+      const p = programStatus(data)
+      if (p) {
+        this.meta.program = { ...p, at: Date.now() }
+        this.hooks.onMeta(this)
+      }
+      return true
+    })
+    // Notifications programs ask for: OSC 9 (iTerm2), 777 (rxvt: notify;title;body) and 99 (kitty).
+    for (const code of [9, 777, 99]) {
+      this.term.parser.registerOscHandler(code, (data) => {
+        const n = oscNotice(code, data)
+        if (n) {
+          this.meta.notice = { ...n, at: Date.now() }
+          this.hooks.onMeta(this)
+        }
+        return true
+      })
+    }
   }
 
   private fireLaunch(): void {
