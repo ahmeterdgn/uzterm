@@ -626,9 +626,14 @@ body.side-dragging .side-row:hover .side-row-x {
 }
 .update-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   margin-top: 4px;
+  max-width: 100%;
+}
+.update-actions .btn {
+  max-width: 100%;
 }
 .update-bar {
   width: 100%;

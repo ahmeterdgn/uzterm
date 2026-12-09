@@ -733,6 +733,20 @@ app.whenReady().then(async () => {
   updater.on('state', (st) => send('update:state', st))
   updater.on('quit', () => app.quit())
   updater.start()
+  // A downloaded update goes in by itself while UzTerm has been in the background
+  // for a while (sessions keep running, the new version opens without taking the focus).
+  let awaySince = 0
+  app.on('browser-window-blur', () => {
+    if (!BrowserWindow.getFocusedWindow()) awaySince = Date.now()
+  })
+  app.on('browser-window-focus', () => {
+    awaySince = 0
+    updater.checkIfStale()
+  })
+  setInterval(() => {
+    const away = awaySince ? Date.now() - awaySince : 0
+    if (updater.state.phase === 'ready' && settings.get().autoUpdate !== false && away > 15 * 60_000) void updater.install('background')
+  }, 60_000)
   telegram.apply()
   startToolServer(
     {
@@ -757,7 +771,17 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-app.on('before-quit', () => {
+let installingOnQuit = false
+app.on('before-quit', (e) => {
+  // Quitting with an update downloaded: put it in place first, then quit for real.
+  if (!installingOnQuit && updater.state.phase === 'ready' && settings.get().autoUpdate !== false) {
+    installingOnQuit = true
+    e.preventDefault()
+    void updater.install('quit').then((ok) => {
+      if (!ok) app.quit()
+    })
+    return
+  }
   quitting = true
   settings.flush()
   workspace.flush()

@@ -230,7 +230,7 @@ const S = {
   'uz.download': ['Download', 'İndir'],
   'uz.open': ['Open', 'Aç'],
   'upd.version': ['Version {v}', 'Sürüm {v}'],
-  'upd.auto': ['Download updates automatically', 'Güncellemeleri otomatik indir'],
+  'upd.auto': ['Install updates automatically (when you quit, or after 15 minutes in the background)', 'Güncellemeleri otomatik kur (çıkarken ya da 15 dakika arka planda kalınca)'],
   'upd.check': ['Check now', 'Şimdi denetle'],
   'upd.checking': ['Checking…', 'Denetleniyor…'],
   'upd.latest': ['Up to date', 'Güncel'],

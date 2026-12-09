@@ -20,21 +20,26 @@ import { assetFor, isNewer, parseRelease, type ReleaseAsset, type ReleaseInfo } 
 const run = promisify(execFile)
 const FEED = process.env.UZTERM_UPDATE_FEED || 'https://api.github.com/repos/ahmeterdgn/uzterm/releases/latest'
 const FIRST_CHECK = 20 * 1000
-const EVERY = 6 * 60 * 60 * 1000
+const EVERY = 60 * 60 * 1000
+/** Coming back to the window checks again when the last look is older than this. */
+const ON_FOCUS = 30 * 60 * 1000
 const HEADERS = { Accept: 'application/vnd.github+json', 'User-Agent': 'UzTerm-Updater' }
 
 // Runs after the app has quit: swap the app bundles, record how it went, open UzTerm again.
 const INSTALL_SH = `#!/bin/sh
-APP="$1"; NEW="$2"; PID="$3"; RESULT="$4"; VERSION="$5"; DMG="$6"
+APP="$1"; NEW="$2"; PID="$3"; RESULT="$4"; VERSION="$5"; DMG="$6"; MODE="$7"
 i=0
 while kill -0 "$PID" 2>/dev/null; do
   sleep 0.2; i=$((i + 1))
   [ "$i" -gt 300 ] && exit 1
 done
 # A separate instance (its own UZTERM_HOME) reopens with the same environment.
+# MODE: "quit" leaves it closed, "background" opens it without taking the focus.
 relaunch() {
-  if [ -z "$UZTERM_HOME" ]; then open "$APP"; return; fi
-  set -- -n
+  [ "$MODE" = "quit" ] && return
+  BG=""; [ "$MODE" = "background" ] && BG="-g"
+  if [ -z "$UZTERM_HOME" ]; then open $BG "$APP"; return; fi
+  set -- -n $BG
   for v in UZTERM_HOME HOME ZDOTDIR UZTERM_UPDATE_FEED; do
     eval "val=\\\${$v-}"
     [ -n "$val" ] && set -- "$@" --env "$v=$val"
@@ -104,6 +109,12 @@ export class Updater extends EventEmitter {
     this.readResult()
     setTimeout(() => void this.check(), FIRST_CHECK)
     setInterval(() => void this.check(), EVERY)
+  }
+
+  /** Back at the window: look again if it has been a while. */
+  checkIfStale(): void {
+    if (this.state.phase === 'off' || Date.now() - (this.state.checkedAt || 0) < ON_FOCUS) return
+    void this.check()
   }
 
   /** How the last install went (written by the install script), shown once. */
@@ -228,7 +239,7 @@ export class Updater extends EventEmitter {
    * then asks the app to quit (sessions keep running). If anything fails here,
    * the DMG is opened instead, to drag the app over by hand.
    */
-  async install(): Promise<boolean> {
+  async install(mode: 'open' | 'background' | 'quit' = 'open'): Promise<boolean> {
     const target = this.bundle()
     const file = this.file
     if (!target || !file || this.state.phase !== 'ready') return false
@@ -249,7 +260,7 @@ export class Updater extends EventEmitter {
       fs.accessSync(dirname(target), fs.constants.W_OK)
       const script = join(this.dir, 'install.sh')
       fs.writeFileSync(script, INSTALL_SH, { mode: 0o755 })
-      spawn('/bin/sh', [script, target, staged, String(process.pid), this.resultFile, this.state.version || '', file], {
+      spawn('/bin/sh', [script, target, staged, String(process.pid), this.resultFile, this.state.version || '', file, mode], {
         detached: true,
         stdio: 'ignore'
       }).unref()
@@ -257,7 +268,8 @@ export class Updater extends EventEmitter {
       return true
     } catch (e) {
       fs.rmSync(staged, { recursive: true, force: true })
-      void shell.openPath(file)
+      // Asked for: open the DMG to install by hand. On its own: say so on the card, later.
+      if (mode === 'open') void shell.openPath(file)
       this.set({ phase: 'error', error: message(e), manual: true })
       return false
     } finally {
