@@ -145,6 +145,8 @@ export interface Uz {
     notifySettings(): Promise<void>
     badge(n: number): Promise<void>
     bounce(): Promise<void>
+    /** Brings the window forward and makes UzTerm the active app. */
+    activate(): Promise<void>
     clipboardImageOnly(): Promise<boolean>
     /** Saves the clipboard image as a PNG and returns its path, or null when there is none. */
     clipboardImageFile(): Promise<string | null>

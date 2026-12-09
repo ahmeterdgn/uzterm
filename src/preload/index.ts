@@ -106,6 +106,7 @@ const api = {
     notifySettings: () => invoke('app:notifySettings'),
     badge: (n: number) => invoke('app:badge', n),
     bounce: () => invoke('app:bounce'),
+    activate: () => invoke('app:activate'),
     clipboardImageOnly: () => invoke('app:clipboardImageOnly'),
     clipboardImageFile: () => invoke('app:clipboardImageFile'),
     copy: (text: string) => invoke('app:copy', text),
