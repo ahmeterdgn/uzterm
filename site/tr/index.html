@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UzTerm: oturumlarını asla kaybetmeyen terminal</title>
-<meta name="description" content="Claude Code, Codex, Gemini CLI ve OpenCode için açık kaynak terminal. Ajanlarını tüm hesaplarında yan yana çalıştır, her limit gözünün önünde. Kapat, çöksün, yeniden başlat: hepsi geri gelir.">
+<meta name="description" content="Claude Code, Codex, Gemini CLI, OpenCode, GitHub Copilot CLI, Cursor CLI, Antigravity CLI ve Grok Build için açık kaynak terminal. Ajanlarını tüm hesaplarında yan yana, istersen her birini kendi dalında çalıştır; her limit gözünün önünde. Kapat, çöksün, yeniden başlat: hepsi geri gelir.">
 <meta name="theme-color" content="#05070d">
 <link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
 <link rel="icon" href="../assets/img/icon-64.png" type="image/png" sizes="64x64">
@@ -12,7 +12,7 @@
 <link rel="alternate" hreflang="en" href="../index.html">
 <link rel="alternate" hreflang="tr" href="index.html">
 <meta property="og:title" content="UzTerm: oturumlarını asla kaybetmeyen terminal">
-<meta property="og:description" content="Claude Code, Codex, Gemini CLI ve OpenCode, tüm hesaplarında yan yana; her limit gözünün önünde.">
+<meta property="og:description" content="Claude Code, Codex, Gemini CLI, OpenCode, Copilot, Cursor, Antigravity ve Grok, tüm hesaplarında yan yana; her limit gözünün önünde.">
 <meta property="og:image" content="../assets/img/app-window-tr.jpg">
 <link rel="stylesheet" href="../assets/css/site.css">
 <script src="../assets/js/site.js" defer></script>
@@ -42,6 +42,9 @@
   <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 16v-4M12 8h.01"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM2 14h2M20 14h2M9 13v2M15 13v2"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"/></symbol>
+  <symbol id="i-handoff" viewBox="0 0 24 24"><path d="M15 17l5-5-5-5M4 18v-2a4 4 0 0 1 4-4h12"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/></symbol>
 </svg>
 <a class="skip" href="#main">İçeriğe geç</a>
@@ -69,7 +72,7 @@
     <img class="logo-tile" src="../assets/img/logo.svg" alt="UzTerm logosu" width="76" height="76">
     <p class="eyebrow">Uzmoon · açık kaynak · MIT</p>
     <h1>Oturumlarını <span class="grad">asla kaybetmeyen</span> terminal.</h1>
-    <p class="lead">Claude Code, Codex, Gemini CLI ve OpenCode ajanlarını tüm hesaplarında yan yana çalıştır, her limit gözünün önünde. Kapat, çöksün, yeniden başlat: hepsi geri gelir.</p>
+    <p class="lead">Claude Code, Codex, Gemini CLI ve beş kodlama ajanını daha tüm hesaplarında yan yana çalıştır, her limit gözünün önünde. Kapat, çöksün, yeniden başlat: hepsi geri gelir.</p>
     <div class="hero-cta">
       <a class="btn btn-primary" data-dl-primary
          href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-arm64.dmg"
@@ -117,9 +120,14 @@
         <p>Pencereyi kapat, uygulamadan çık, çöksün, güncelle ya da yeniden başlat: sekmeler, bölünmüş paneller, çıktılar ve çalışma klasörleri geri gelir. Çalışan ajanlar sohbet kimlikleriyle devam ettirilir (<code>claude --resume …</code>, <code>codex resume …</code>).</p>
       </article>
       <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-bot"/></svg></span>
+        <h3>Sekiz ajan, tek pencere</h3>
+        <p>Claude Code, Codex, Gemini CLI, OpenCode, Antigravity CLI, Grok Build, GitHub Copilot CLI ve Cursor CLI. Her biri panelinde tanınır, çalışıyor mu seni mi bekliyor gösterir ve yeniden başlatmadan sonra geri gelir.</p>
+      </article>
+      <article class="card">
         <span class="ico"><svg class="icon"><use href="#i-users"/></svg></span>
         <h3>Tüm hesapların yan yana</h3>
-        <p>Kişisel, İş ve Müşteri Claude Code hesapları aynı pencerede yan yana; Codex (ChatGPT) hesapları da. Her birinin 5 saatlik ve haftalık limiti canlı, sıfırlanma zamanlarıyla.</p>
+        <p>Kişisel, İş ve Müşteri Claude Code hesapları aynı pencerede yan yana; Codex (ChatGPT) hesapları da. 5 saatlik ve haftalık limitler canlı, bu hızla ne zaman dolacakları da; limite takılan ajan sıfırlanmayı bekler ve kendiliğinden devam eder.</p>
       </article>
       <article class="card">
         <span class="ico"><svg class="icon"><use href="#i-switch"/></svg></span>
@@ -128,9 +136,26 @@
         <div class="keys"><kbd>⇧⌘S</kbd><span class="sr-only">hesap değiştirmek için,</span><kbd>⇧⌘K</kbd><span class="sr-only">çatallamak için</span></div>
       </article>
       <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-handoff"/></svg></span>
+        <h3>İşi başka bir ajana devret</h3>
+        <p>Claude'un limiti mi doldu? Claude Code ya da Codex'teki işi Codex'e, Gemini'ye, Copilot'a ya da başka bir ajana devret. UzTerm istenenleri ve yapılanları bir özete yazar, yeni ajan aynı panelde kaldığı yerden alır.</p>
+      </article>
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-branch"/></svg></span>
+        <h3>Her ajana ayrı bir dal</h3>
+        <p>Ajanı kendi git worktree'sinde, kendi dalında başlat; senin klasörün değişmez. Neyin değiştiğini fark olarak gör, sonra commit et, senin dalına birleştir ya da çöpe at.</p>
+        <div class="keys"><kbd>⇧⌘E</kbd><span class="sr-only">değişiklikleri göstermek için</span></div>
+      </article>
+      <article class="card">
         <span class="ico"><svg class="icon"><use href="#i-term"/></svg></span>
         <h3>Ajanlar terminali kullanabilir</h3>
-        <p>Claude Code, Codex, Gemini CLI ve OpenCode, MCP üzerinden UzTerm'in kendi araçlarını alır: panelleri listeler, başka bir panelin ekranını okur, ona yazar, yanına panel açar, hazır olmasını bekler ve açtığını kapatır.</p>
+        <p>Her ajan, MCP üzerinden UzTerm'in kendi araçlarını alır: panelleri listeler, başka bir panelin ekranını okur, ona yazar, yanına panel açar, hazır olmasını bekler ve açtığını kapatır.</p>
+      </article>
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-bell"/></svg></span>
+        <h3>Ajan seni beklerken haberin olur</h3>
+        <p>İzin ya da cevap isteyen ya da işini bitiren her ajan, kenar çubuğunun en üstünde <strong>Seni bekleyenler</strong> altında sıralanır, en uzun bekleyen önde; <kbd>⌘J</kbd> sıradakine atlar. Bildirimler masaüstüne, ntfy ile telefonuna da gelir.</p>
+        <div class="keys"><kbd>⌘J</kbd><span class="sr-only">seni bekleyen sıradaki ajana gitmek için</span></div>
       </article>
       <article class="card">
         <span class="ico"><svg class="icon"><use href="#i-send"/></svg></span>
@@ -149,11 +174,6 @@
         <div class="keys"><kbd>⇧⌘O</kbd></div>
       </article>
       <article class="card">
-        <span class="ico"><svg class="icon"><use href="#i-bell"/></svg></span>
-        <h3>Ajan seni beklerken haberin olur</h3>
-        <p>Her panel içindeki hesabı ve ajanı, çalışıyor mu yoksa seni mi bekliyor bilir. Ajan işini bitirince ve izin ya da cevap istemek için durunca bildirim gelir (noktası kırmızı olur).</p>
-      </article>
-      <article class="card">
         <span class="ico"><svg class="icon"><use href="#i-layout"/></svg></span>
         <h3>Bölmeler ve yerleşimler</h3>
         <p>Sağa ya da aşağı böl, ya da 2, 3, 4, 6 panelli bir yerleşim seç. Paneli başlığından sürükleyip taşı ya da yer değiştir; başlığa çift tıkla, sekmenin tamamını kaplasın.</p>
@@ -168,10 +188,13 @@
       <p><b>Claude için görseller.</b> Görsel ya da dosyaları terminale bırak veya ekran görüntüsü yapıştır: ajanlar ek olarak alır.</p>
       <p><b>Yollara ve linklere tıkla.</b> Çıktıdaki dosya yoluna <kbd>⌘</kbd>+tıkla, açılsın; programlar yalnızca Finder'da gösterilir, asla çalıştırılmaz.</p>
       <p><b>Terminalde arama.</b> Canlı eşleşme sayısı, büyük/küçük harf, tam kelime ve regex.</p>
-      <p><b>Kendini günceller.</b> Yeni sürümler arka planda iner; yeniden başlatma sırasında oturumların çalışmaya devam eder.</p>
+      <p><b>Kendini günceller.</b> Saatte bir yeni sürüme bakar; çıkarken ya da 15 dakika arka planda kalınca kurar. Oturumların çalışmaya devam eder.</p>
       <p><b>İstediğin gibi yaz.</b> Yazı tipi, kalınlık, satır yüksekliği, harf aralığı, imleç, kenar boşluğu. WebGL ile çizim.</p>
       <p><b>Altı sade grupta ayarlar.</b> Genel, Görünüm, Terminal, Ajanlar, Bildirimler, Sistem.</p>
       <p><b>Türkçe ve İngilizce.</b> Sisteminin diline uyar ya da elle seçersin.</p>
+      <p><b>Her programdan bildirim.</b> OSC 9, 777 ve 99: <code>npm test; printf '\e]9;Testler bitti\a'</code> iş bitince haber verir.</p>
+      <p><b>Neyin değiştiğini gör.</b> <kbd>⇧⌘E</kbd> her git klasörünün farkını gösterir; commit edilmemiş ve yeni dosyalar dahil.</p>
+      <p><b>Limit dolmadan uyarı.</b> Bir hesap sıfırlanmadan önce dolacaksa, vaktinde bir kez haber verilir.</p>
     </div>
   </div>
 </section>
@@ -186,8 +209,10 @@
         <ul>
           <li><b>Hesap ekle</b> ayar klasörünü oluşturur, giriş yapman için bir sekme açar, istersen <code>~/.zshrc</code>'ye <code>claude-is</code> gibi bir komut ekler.</li>
           <li>5 saatlik ve haftalık limitler canlı: kenar çubuğunda, durum çubuğunda ve Kullanım sayfasında; sıfırlanma zamanları ve bu Mac'te harcanan token'larla.</li>
+          <li>Bu hızla ne zaman dolacağı da yazar: <em>bu hızla 16:40 dolar</em>. Bir hesap sıfırlanmadan önce dolacaksa bir kez uyarılırsın.</li>
           <li>Limitin dolmasını beklemen gerekmez: <kbd>⇧⌘S</kbd> konuşmayı geçmişiyle birlikte, aynı panelde başka bir hesaba taşır.</li>
           <li><b>Otomatik geçiş</b> açıksa, belirlediğin doluluğu geçmiş bir hesapta duran Claude Code konuşması en çok yeri kalan hesaba kendiliğinden geçer; limit işi yarıda kestiyse devam etmesi söylenir.</li>
+          <li>Tüm hesaplar mı dolu? Ajan sıfırlanmayı bekler ve kendiliğinden devam eder; ya da işi başka bir ajana devredersin.</li>
         </ul>
       </div>
       <figure class="shot-wrap">
@@ -200,7 +225,7 @@
       <div class="spot-text">
         <p class="kicker">Ajanlar terminali kullanabilir</p>
         <h2 class="title">İhtiyacı olan paneli ajan kendisi açsın.</h2>
-        <p class="sub">Bir panelde çalışan Claude Code, Codex, Gemini CLI ve OpenCode, UzTerm'in kendi araçlarını alır. Şunları yapabilir:</p>
+        <p class="sub">Claude Code'dan Cursor CLI'a sekiz ajanın hepsi, bir panelde çalışınca UzTerm'in kendi araçlarını alır. Şunları yapabilir:</p>
         <ul>
           <li>panelleri listeler ve başka bir panelin ekranını okur,</li>
           <li>o panele yazar,</li>
@@ -325,7 +350,7 @@
     </div>
     <ol class="steps">
       <li><b>Yeniden başlatmaya dayanıklı.</b> Çalışan ajanlar sahip oldukları sohbet kimliğiyle <code>--resume</code> ile yeniden başlatılır.</li>
-      <li><b>Kabuğuna bir şey eklenmez.</b> Ajanlar süreç adından tanınır; sohbet kimliği ve çalışıyor/bekliyor durumu Claude Code'un kendi oturum kaydından okunur.</li>
+      <li><b>Kabuğuna bir şey eklenmez.</b> Ajanlar süreç adından tanınır; sohbet kimliği ve çalışıyor/bekliyor durumu her ajanın kendi kayıtlarından okunur, Antigravity, Copilot ve Grok ise durumlarını kendileri bildirir.</li>
       <li><b>Çıkmak durdurmak değil.</b> <kbd>⌘Q</kbd> ile çıkınca oturumların arka planda çalışmaya devam eder. Hepsini durdurmak için <strong>Ayarlar → Sistem → Tüm oturumları durdur ve çık</strong>.</li>
       <li><b>Araçlar yerelde kalır.</b> Ajan araçları, UzTerm'in kendi programının çalıştırdığı küçük bir MCP sunucusudur. Hangi panelde çalıştığını üst süreçlerinden bulur, uygulamayla yalnızca senin açabildiğin bir soket üzerinden konuşur. UzTerm dışında başlatılırsa hiç araç sunmaz.</li>
     </ol>
@@ -336,11 +361,11 @@
   <div class="wrap">
     <p class="kicker">Gizlilik</p>
     <p class="big-claim">Hesap yok, telemetri yok, <span class="grad">analitik yok.</span></p>
-    <p class="sub">UzTerm kendi başına iki tür istek yapar, Telegram'ı açarsan bir üçüncüsü.</p>
+    <p class="sub">UzTerm kendi başına iki tür istek yapar; daha fazlası yalnızca Telegram ya da ntfy açıksa.</p>
     <div class="privacy">
       <div class="card">
         <h3><svg class="icon"><use href="#i-refresh"/></svg>Güncelleme denetimi</h3>
-        <p>Birkaç saatte bir GitHub'a en son UzTerm sürümünü sorar; senin ya da bilgisayarın hakkında hiçbir şey göndermez.</p>
+        <p>Saatte bir GitHub'a en son UzTerm sürümünü sorar; senin ya da bilgisayarın hakkında hiçbir şey göndermez.</p>
       </div>
       <div class="card">
         <h3><svg class="icon"><use href="#i-gauge"/></svg>Limit sorgusu</h3>
@@ -351,8 +376,8 @@
         <p>Bilgisayarından hiç çıkmaz: ajanlar UzTerm'le yalnızca senin kullanıcının açabildiği yerel bir soket üzerinden konuşur.</p>
       </div>
       <div class="card">
-        <h3><svg class="icon"><use href="#i-send"/></svg>İstersen Telegram</h3>
-        <p>Sen açana kadar kapalıdır. Açınca yalnızca botunun token'ıyla Telegram'ın API'sine ve yalnızca eşleştirdiğin sohbete konuşur.</p>
+        <h3><svg class="icon"><use href="#i-send"/></svg>İstersen telefonun</h3>
+        <p>Telegram ve ntfy sen açana kadar kapalıdır. Telegram yalnızca eşleştirdiğin sohbete, ntfy yalnızca seçtiğin sunucudaki konuna gönderir.</p>
       </div>
     </div>
     <p style="margin-top:22px"><a href="docs/index.html#privacy">Gizlilik notlarının tamamı →</a></p>
@@ -391,7 +416,7 @@
         </div>
       </div>
     </div>
-    <p class="dl-note">Linux ve Windows'ta kısayollar Ctrl+Shift'e geçer, güncellemeler kurulmaz, haber verilir.<br>Ajan çalıştırmak için <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>, <a href="https://github.com/openai/codex">Codex CLI</a>, <a href="https://github.com/google-gemini/gemini-cli">Gemini CLI</a> ya da <a href="https://opencode.ai">OpenCode</a>'dan en az biri kurulu olmalı. Onlar olmadan da UzTerm, oturumlarını kaybetmeyen normal bir terminaldir.</p>
+    <p class="dl-note">Linux ve Windows'ta kısayollar Ctrl+Shift'e geçer, güncellemeler kurulmaz, haber verilir.<br>Ajan çalıştırmak için <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>, <a href="https://github.com/openai/codex">Codex CLI</a>, <a href="https://github.com/google-gemini/gemini-cli">Gemini CLI</a>, <a href="https://opencode.ai">OpenCode</a>, Antigravity CLI, Grok Build, <a href="https://github.com/github/copilot-cli">GitHub Copilot CLI</a> ya da <a href="https://cursor.com/cli">Cursor CLI</a>'dan en az biri kurulu olmalı. Onlar olmadan da UzTerm, oturumlarını kaybetmeyen normal bir terminaldir.</p>
   </div>
 </section>
 
@@ -399,7 +424,7 @@
   <div class="wrap">
     <div class="band">
       <h2 class="title" style="margin-inline:auto">Yeni misin? Belgelerle başla.</h2>
-      <p class="sub" style="margin-inline:auto">Kurulum, ilk adımlar, hesaplar, Telegram, ajan araçları ve tüm kısayollar tek sayfada.</p>
+      <p class="sub" style="margin-inline:auto">Kurulum, ilk adımlar, ajanlar, hesaplar, dallar, bildirimler, ajan araçları ve tüm kısayollar tek sayfada.</p>
       <div class="hero-cta">
         <a class="btn btn-primary" href="docs/index.html"><span class="label">Belgeleri oku</span><span class="arrow" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></span></a>
         <a class="btn btn-ghost" href="https://github.com/ahmeterdgn/uzterm"><svg class="icon fill" width="18" height="18"><use href="#i-github"/></svg>GitHub'da yıldızla</a>
@@ -414,7 +439,7 @@
   <div class="wrap foot-grid">
     <div>
       <a class="brand" href="index.html"><img src="../assets/img/icon-64.png" alt="" width="30" height="30"><b>UzTerm</b></a>
-      <p class="legal"><a href="https://github.com/ahmeterdgn/uzterm/blob/main/LICENSE">MIT</a> © <a href="https://uzmoon.com">Uzmoon</a>. UzTerm bağımsız bir projedir; Anthropic, OpenAI, Google ya da OpenCode projesiyle bağlantısı yoktur. Claude, Claude Code, ChatGPT, Codex, Gemini ve OpenCode sahiplerinin ticari markalarıdır.</p>
+      <p class="legal"><a href="https://github.com/ahmeterdgn/uzterm/blob/main/LICENSE">MIT</a> © <a href="https://uzmoon.com">Uzmoon</a>. UzTerm bağımsız bir projedir; Anthropic, OpenAI, Google, xAI, GitHub, Microsoft, Anysphere (Cursor) ya da OpenCode projesiyle bağlantısı yoktur. Claude, Claude Code, ChatGPT, Codex, Gemini, Antigravity, Grok, GitHub Copilot, Cursor ve OpenCode sahiplerinin ticari markalarıdır.</p>
     </div>
     <div>
       <h4>Ürün</h4>

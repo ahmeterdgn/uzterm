@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UzTerm: the terminal that never loses a session</title>
-<meta name="description" content="Open-source terminal for Claude Code, Codex, Gemini CLI and OpenCode. Run agents side by side on all your accounts, with every limit in view. Close it, crash it, reboot: it all comes back.">
+<meta name="description" content="Open-source terminal for Claude Code, Codex, Gemini CLI, OpenCode, GitHub Copilot CLI, Cursor CLI, Antigravity CLI and Grok Build. Run agents side by side on all your accounts, each on its own branch if you like, with every limit in view. Close it, crash it, reboot: it all comes back.">
 <meta name="theme-color" content="#05070d">
 <link rel="icon" href="assets/img/logo.svg" type="image/svg+xml">
 <link rel="icon" href="assets/img/icon-64.png" type="image/png" sizes="64x64">
@@ -12,7 +12,7 @@
 <link rel="alternate" hreflang="en" href="index.html">
 <link rel="alternate" hreflang="tr" href="tr/index.html">
 <meta property="og:title" content="UzTerm: the terminal that never loses a session">
-<meta property="og:description" content="Claude Code, Codex, Gemini CLI and OpenCode on all your accounts, side by side, with every limit in view.">
+<meta property="og:description" content="Claude Code, Codex, Gemini CLI, OpenCode, Copilot, Cursor, Antigravity and Grok on all your accounts, side by side, with every limit in view.">
 <meta property="og:image" content="assets/img/app-window.jpg">
 <link rel="stylesheet" href="assets/css/site.css">
 <script src="assets/js/site.js" defer></script>
@@ -42,6 +42,9 @@
   <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 16v-4M12 8h.01"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM2 14h2M20 14h2M9 13v2M15 13v2"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"/></symbol>
+  <symbol id="i-handoff" viewBox="0 0 24 24"><path d="M15 17l5-5-5-5M4 18v-2a4 4 0 0 1 4-4h12"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/></symbol>
 </svg>
 <a class="skip" href="#main">Skip to content</a>
@@ -70,7 +73,7 @@
     <img class="logo-tile" src="assets/img/logo.svg" alt="UzTerm logo" width="76" height="76">
     <p class="eyebrow">Uzmoon · open source · MIT</p>
     <h1>The terminal that <span class="grad">never loses</span> a session.</h1>
-    <p class="lead">Run Claude Code, Codex, Gemini CLI and OpenCode side by side, on all your accounts, with every limit in view. Close it, crash it, reboot: it all comes back.</p>
+    <p class="lead">Run Claude Code, Codex, Gemini CLI and five more coding agents side by side, on all your accounts, with every limit in view. Close it, crash it, reboot: it all comes back.</p>
     <div class="hero-cta">
       <a class="btn btn-primary" data-dl-primary
          href="https://github.com/ahmeterdgn/uzterm/releases/latest/download/UzTerm-arm64.dmg"
@@ -120,9 +123,14 @@
         <p>Close the window, quit, crash, update or reboot: tabs, splits, scrollback and working folders come back. Agents that were running are resumed with their conversation id (<code>claude --resume …</code>, <code>codex resume …</code>).</p>
       </article>
       <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-bot"/></svg></span>
+        <h3>Eight agents, one window</h3>
+        <p>Claude Code, Codex, Gemini CLI, OpenCode, Antigravity CLI, Grok Build, GitHub Copilot CLI and Cursor CLI. Each is recognized in its pane, shows whether it is working or waiting, and comes back after a restart.</p>
+      </article>
+      <article class="card">
         <span class="ico"><svg class="icon"><use href="#i-users"/></svg></span>
         <h3>Every account, side by side</h3>
-        <p>Personal, Work and Client Claude Code accounts next to each other, plus Codex (ChatGPT) accounts. The 5-hour and weekly limits of each one, live, with reset times.</p>
+        <p>Personal, Work and Client Claude Code accounts next to each other, plus Codex (ChatGPT) accounts. Live 5-hour and weekly limits, when each will fill at this pace, and an agent that hits a full limit waits for the reset and carries on.</p>
       </article>
       <article class="card">
         <span class="ico"><svg class="icon"><use href="#i-switch"/></svg></span>
@@ -131,9 +139,26 @@
         <div class="keys"><kbd>⇧⌘S</kbd><span class="sr-only">to switch,</span><kbd>⇧⌘K</kbd><span class="sr-only">to fork</span></div>
       </article>
       <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-handoff"/></svg></span>
+        <h3>Hand work to another agent</h3>
+        <p>Claude out of usage? Pass a Claude Code or Codex job to Codex, Gemini, Copilot or any other agent. UzTerm writes a brief of what was asked and done, and the new agent picks it up in the same pane.</p>
+      </article>
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-branch"/></svg></span>
+        <h3>A branch for each agent</h3>
+        <p>Start an agent on its own git worktree and branch, so your folder stays untouched. See what changed as a diff, then commit, merge it into your branch or throw it away.</p>
+        <div class="keys"><kbd>⇧⌘E</kbd><span class="sr-only">to show changes</span></div>
+      </article>
+      <article class="card">
         <span class="ico"><svg class="icon"><use href="#i-term"/></svg></span>
         <h3>Agents can use the terminal</h3>
-        <p>Claude Code, Codex, Gemini CLI and OpenCode get UzTerm's own tools over MCP: list the panes, read another pane's screen, type into it, open a pane beside them, wait until it is ready and close what they opened.</p>
+        <p>Every agent gets UzTerm's own tools over MCP: list the panes, read another pane's screen, type into it, open a pane beside them, wait until it is ready and close what they opened.</p>
+      </article>
+      <article class="card">
+        <span class="ico"><svg class="icon"><use href="#i-bell"/></svg></span>
+        <h3>Knows when an agent needs you</h3>
+        <p>Every agent that asks for a permission or an answer, or has finished, lines up under <strong>Waiting for you</strong> at the top of the sidebar, longest waiting first; <kbd>⌘J</kbd> jumps to the next. Notifications on your desktop, and on your phone through ntfy.</p>
+        <div class="keys"><kbd>⌘J</kbd><span class="sr-only">to go to the next agent waiting for you</span></div>
       </article>
       <article class="card">
         <span class="ico"><svg class="icon"><use href="#i-send"/></svg></span>
@@ -152,11 +177,6 @@
         <div class="keys"><kbd>⇧⌘O</kbd></div>
       </article>
       <article class="card">
-        <span class="ico"><svg class="icon"><use href="#i-bell"/></svg></span>
-        <h3>Knows when an agent needs you</h3>
-        <p>Each pane knows its account and agent, and whether it is working or waiting. You get a notification when an agent finishes, and when it stops for a permission or an answer (its dot turns red).</p>
-      </article>
-      <article class="card">
         <span class="ico"><svg class="icon"><use href="#i-layout"/></svg></span>
         <h3>Splits and layouts</h3>
         <p>Split right or down, or pick a 2, 3, 4 or 6 pane layout. Drag a pane by its header to move or swap it; double-click a header to give it the whole tab.</p>
@@ -171,10 +191,13 @@
       <p><b>Images for Claude.</b> Drop images or files on a terminal, or paste a screenshot: agents attach them.</p>
       <p><b>Click paths and links.</b> <kbd>⌘</kbd>-click a file path in any output to open it; programs are only shown in Finder, never run.</p>
       <p><b>Find in the terminal.</b> Live match count, match case, whole word and regex.</p>
-      <p><b>Updates itself.</b> New versions download in the background; your sessions keep running through the restart.</p>
+      <p><b>Updates itself.</b> Checks every hour and installs when you quit or after 15 minutes in the background; your sessions keep running.</p>
       <p><b>Type the way you like.</b> Font, weight, line height, letter spacing, cursor, padding. WebGL rendering.</p>
       <p><b>Six plain settings groups.</b> General, Appearance, Terminal, Agents, Notifications, System.</p>
       <p><b>English and Turkish.</b> Follows your system's language, or set it by hand.</p>
+      <p><b>Notifications from any program.</b> OSC 9, 777 and 99: <code>npm test; printf '\e]9;Tests done\a'</code> tells you when it is over.</p>
+      <p><b>See what changed.</b> <kbd>⇧⌘E</kbd> shows the diff of any git folder, uncommitted and new files included.</p>
+      <p><b>A warning before a limit.</b> If an account will run out before it resets, you hear about it once, in time.</p>
     </div>
   </div>
 </section>
@@ -190,8 +213,10 @@
         <ul>
           <li><b>Add account</b> creates the config folder, opens a tab to log in and, if you like, adds a command such as <code>claude-work</code> to <code>~/.zshrc</code>.</li>
           <li>Live 5-hour and weekly limits in the sidebar, the status bar and the Usage page, with reset times and the tokens used on this Mac.</li>
+          <li>A forecast at the current pace: <em>full by 16:40</em>. If an account will run out before it resets, you get one warning.</li>
           <li>No need to wait for a limit: <kbd>⇧⌘S</kbd> moves a conversation to another account, with its history, in the same pane.</li>
           <li>With <b>auto switch</b> on, a Claude Code conversation that stops on an account past the usage you set moves to the account with the most room; if the limit cut it off mid-task, it is told to carry on.</li>
+          <li>Every account full? The agent waits for the reset and carries on by itself, or you hand the work to another agent.</li>
         </ul>
       </div>
       <figure class="shot-wrap">
@@ -204,7 +229,7 @@
       <div class="spot-text">
         <p class="kicker">Agents can use the terminal</p>
         <h2 class="title">Let the agent open the pane it needs.</h2>
-        <p class="sub">Claude Code, Codex, Gemini CLI and OpenCode running in a pane get UzTerm's own tools. They can:</p>
+        <p class="sub">All eight agents, from Claude Code to Cursor CLI, get UzTerm's own tools when they run in a pane. They can:</p>
         <ul>
           <li>list the panes and read another pane's screen,</li>
           <li>type into it,</li>
@@ -330,7 +355,7 @@
     </div>
     <ol class="steps">
       <li><b>Reboot-proof.</b> Agents that were running are started again with <code>--resume</code> and the conversation id they had.</li>
-      <li><b>Nothing injected.</b> Agents are recognized by process; their conversation id and working or waiting state come from Claude Code's own session registry.</li>
+      <li><b>Nothing injected.</b> Agents are recognized by process; their conversation id and working or waiting state come from each agent's own records, and Antigravity, Copilot and Grok report their state themselves.</li>
       <li><b>Quit is not stop.</b> <kbd>⌘Q</kbd> leaves your sessions running in the background. <strong>Settings → System → Stop all sessions and quit</strong> stops them all.</li>
       <li><b>Tools stay local.</b> The agent tools are a small MCP server run by UzTerm's own binary. It finds its pane from its parent processes and talks to the app over a socket only you can open. Started outside UzTerm, it offers no tools.</li>
     </ol>
@@ -342,11 +367,11 @@
   <div class="wrap">
     <p class="kicker">Privacy</p>
     <p class="big-claim">No account, no telemetry, <span class="grad">no analytics.</span></p>
-    <p class="sub">UzTerm makes two kinds of requests on its own, and a third if you turn on Telegram.</p>
+    <p class="sub">UzTerm makes two kinds of requests on its own, and more only if you turn on Telegram or ntfy.</p>
     <div class="privacy">
       <div class="card">
         <h3><svg class="icon"><use href="#i-refresh"/></svg>Update check</h3>
-        <p>Every few hours it asks GitHub for the latest UzTerm release, without sending anything about you or your computer.</p>
+        <p>Every hour it asks GitHub for the latest UzTerm release, without sending anything about you or your computer.</p>
       </div>
       <div class="card">
         <h3><svg class="icon"><use href="#i-gauge"/></svg>Limits check</h3>
@@ -357,8 +382,8 @@
         <p>Never leave your computer: agents talk to UzTerm over a local socket only your user can open.</p>
       </div>
       <div class="card">
-        <h3><svg class="icon"><use href="#i-send"/></svg>Telegram, if you want it</h3>
-        <p>Off until you turn it on. Then it talks only to Telegram's API with your bot's token, and only to the chat you paired.</p>
+        <h3><svg class="icon"><use href="#i-send"/></svg>Your phone, if you want it</h3>
+        <p>Telegram and ntfy are off until you turn them on. Telegram talks only to the chat you paired; ntfy only to your topic on the server you chose.</p>
       </div>
     </div>
     <p style="margin-top:22px"><a href="docs/index.html#privacy">Read the full privacy notes →</a></p>
@@ -398,7 +423,7 @@
         </div>
       </div>
     </div>
-    <p class="dl-note">On Linux and Windows, shortcuts move to Ctrl+Shift and updates are announced rather than installed.<br>To run agents you need at least one of <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>, the <a href="https://github.com/openai/codex">Codex CLI</a>, <a href="https://github.com/google-gemini/gemini-cli">Gemini CLI</a> or <a href="https://opencode.ai">OpenCode</a>. Without them, UzTerm is a regular terminal that keeps its sessions.</p>
+    <p class="dl-note">On Linux and Windows, shortcuts move to Ctrl+Shift and updates are announced rather than installed.<br>To run agents you need at least one of <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>, the <a href="https://github.com/openai/codex">Codex CLI</a>, <a href="https://github.com/google-gemini/gemini-cli">Gemini CLI</a>, <a href="https://opencode.ai">OpenCode</a>, Antigravity CLI, Grok Build, <a href="https://github.com/github/copilot-cli">GitHub Copilot CLI</a> or <a href="https://cursor.com/cli">Cursor CLI</a>. Without them, UzTerm is a regular terminal that keeps its sessions.</p>
   </div>
 </section>
 
@@ -406,7 +431,7 @@
   <div class="wrap">
     <div class="band">
       <h2 class="title" style="margin-inline:auto">New here? Start with the docs.</h2>
-      <p class="sub" style="margin-inline:auto">Install, first steps, accounts, Telegram, agent tools and every shortcut on one page.</p>
+      <p class="sub" style="margin-inline:auto">Install, first steps, agents, accounts, branches, notifications, agent tools and every shortcut on one page.</p>
       <div class="hero-cta">
         <a class="btn btn-primary" href="docs/index.html"><span class="label">Read the docs</span><span class="arrow" aria-hidden="true"><svg class="icon"><use href="#i-arrow"/></svg></span></a>
         <a class="btn btn-ghost" href="https://github.com/ahmeterdgn/uzterm"><svg class="icon fill" width="18" height="18"><use href="#i-github"/></svg>Star on GitHub</a>
@@ -421,7 +446,7 @@
   <div class="wrap foot-grid">
     <div>
       <a class="brand" href="index.html"><img src="assets/img/icon-64.png" alt="" width="30" height="30"><b>UzTerm</b></a>
-      <p class="legal"><a href="https://github.com/ahmeterdgn/uzterm/blob/main/LICENSE">MIT</a> © <a href="https://uzmoon.com">Uzmoon</a>. UzTerm is an independent project and is not affiliated with Anthropic, OpenAI, Google or the OpenCode project. Claude, Claude Code, ChatGPT, Codex, Gemini and OpenCode are trademarks of their owners.</p>
+      <p class="legal"><a href="https://github.com/ahmeterdgn/uzterm/blob/main/LICENSE">MIT</a> © <a href="https://uzmoon.com">Uzmoon</a>. UzTerm is an independent project and is not affiliated with Anthropic, OpenAI, Google, xAI, GitHub, Microsoft, Anysphere (Cursor) or the OpenCode project. Claude, Claude Code, ChatGPT, Codex, Gemini, Antigravity, Grok, GitHub Copilot, Cursor and OpenCode are trademarks of their owners.</p>
     </div>
     <div>
       <h4>Product</h4>

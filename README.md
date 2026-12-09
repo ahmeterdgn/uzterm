@@ -55,7 +55,7 @@ And when you step away, they can still reach you: UzTerm tells your phone when a
 - **Splits that stay out of your way.** Split right or down, or pick a 2, 3, 4 or 6 pane layout. Drag a pane by its header to move or swap it, or drop it on another tab. Double-click a pane header to give it the whole tab. Send a pane back to a tab of its own with its header button or by dropping it on the tab bar; click a tab's pane count to give every pane its own tab. Double-click any tab, pane or folder to rename it.
 - **Click paths and links.** `⌘`-click a file path in any output (`Read(/tmp/shot.png)`, `src/app.ts:12`) to open it in its app, a folder in Finder; web links open in the browser. Programs and scripts are only shown in Finder, never run.
 - **Find in the terminal.** Live match count, match case, whole word and regex, with `⌘G` / `⇧⌘G` to step through.
-- **Updates itself.** New versions download in the background and install with one restart; your sessions keep running through it.
+- **Updates itself.** New versions download in the background and go in when you quit or while UzTerm is in the background; your sessions keep running through it.
 - **Themes with a sky behind them.** 20 themes: 8 Uzmoon space themes, each with its own scene (moon, aurora, nebula, orbit, comet…), quiet originals and well-known classics (Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox…). Follow the system's light and dark mode, or set your own background picture with strength, blur and opacity.
 - **Type the way you like.** Font picker with the fonts you have installed, weight, line height, letter spacing, cursor style, padding, dimmed inactive panes. WebGL rendering.
 - **macOS, Linux and Windows.** Linux (AppImage, deb) and Windows builds are a preview: shortcuts move to Ctrl+Shift there and updates are announced rather than installed.
@@ -93,7 +93,7 @@ And when you step away, they can still reach you: UzTerm tells your phone when a
    xattr -dr com.apple.quarantine /Applications/UzTerm.app
    ```
 
-From then on UzTerm updates itself: when a new version is out it downloads in the background, and a **Restart to update** button appears at the bottom of the sidebar. You can turn automatic downloads off in **Settings → System**.
+From then on UzTerm updates itself. It looks for a new version every hour and downloads it in the background. The update goes in when you quit, or after UzTerm has been in the background for 15 minutes (the new version opens without taking the focus), and your sessions keep running through it. To install sooner, click **Restart to update** at the bottom of the sidebar. Turn automatic updates off in **Settings → System** and UzTerm only tells you a new version is out; you download it and restart when you like.
 
 ### Linux and Windows (preview)
 
@@ -102,7 +102,7 @@ From then on UzTerm updates itself: when a new version is out it downloads in th
 - App shortcuts use **Ctrl+Shift** there, so plain Ctrl keys stay with the terminal: ⌘D → Ctrl+Shift+D, ⇧⌘D → Ctrl+Alt+Shift+D, copy and paste are Ctrl+Shift+C / V. The 2·3·4·6 layouts are in the tab bar's layout menu.
 - These builds don't update themselves yet: UzTerm tells you when a new version is out and opens its page.
 
-UzTerm finds the Claude Code and Codex accounts already on your Mac on first launch. To run agents you need at least one of [Claude Code](https://docs.anthropic.com/en/docs/claude-code), the [Codex CLI](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli) or [OpenCode](https://opencode.ai) installed. Without them, UzTerm is a regular terminal that keeps its sessions.
+UzTerm finds the Claude Code and Codex accounts already on your Mac on first launch. To run agents you need at least one of [Claude Code](https://docs.anthropic.com/en/docs/claude-code), the [Codex CLI](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [OpenCode](https://opencode.ai), Antigravity CLI, Grok Build, [GitHub Copilot CLI](https://github.com/github/copilot-cli) or [Cursor CLI](https://cursor.com/cli) installed. Without them, UzTerm is a regular terminal that keeps its sessions.
 
 ## Keyboard shortcuts
 
@@ -120,7 +120,8 @@ UzTerm finds the Claude Code and Codex accounts already on your Mac on first lau
 | Close pane | `⌘W` | Font size | `⌘=` `⌘-` `⌘0` |
 | Switch account | `⇧⌘S` | Fork conversation | `⇧⌘K` |
 | Search sessions | `⇧⌘F` | Pane to its own tab | `⇧⌘T` |
-| Each pane its own tab | `⌥⇧⌘T` | | |
+| Each pane its own tab | `⌥⇧⌘T` | Agent waiting for you | `⌘J` |
+| Show changes (diff) | `⇧⌘E` | | |
 
 On Linux and Windows: ⌘ → Ctrl+Shift, ⇧⌘ → Ctrl+Alt+Shift; tab numbers, font size and settings stay on plain Ctrl.
 
@@ -129,18 +130,21 @@ On Linux and Windows: ⌘ → Ctrl+Shift, ⇧⌘ → Ctrl+Alt+Shift; tab numbers
 - The window is an Electron app with [xterm.js](https://xtermjs.org) (WebGL) on screen. The shells run in **`uzterm-daemon`**, a small background process that holds every pty ([node-pty](https://github.com/microsoft/node-pty)) and talks to the window over a Unix socket (a named pipe on Windows).
 - Closing or crashing the window doesn't touch the daemon. The next window attaches to it and gets each screen back exactly as it was.
 - The daemon writes each session's scrollback to disk. After a reboot, sessions come back with their output, and the agents that were running are started again with `--resume` and the conversation id they had.
-- Agents are recognized by process, and their conversation id and working/waiting state come from Claude Code's own session registry, so nothing is injected into your shell.
+- Agents are recognized by process, and their conversation id and working/waiting state come from each agent's own files (Claude Code's session registry, for example) or from what the agent reports to the terminal (Gemini's window title, OSC 7501 from Antigravity, Copilot and Grok), so nothing is injected into your shell.
+- Separate branches are git worktrees in `~/.uzterm/worktrees/<repo>/<name>` on branch `uz/<name>`; handover briefs are Markdown files in `~/.uzterm/handovers`.
 - Quitting UzTerm with `⌘Q` leaves your sessions running in the background. To stop them all, use **Settings → System → Stop all sessions and quit**.
-- The agent tools are a small MCP server that UzTerm's own binary runs. UzTerm registers it with every Claude Code account (`claude mcp add -s user uzterm`) every Codex home (`[mcp_servers.uzterm]` in `config.toml`), Gemini CLI (`mcpServers` in `~/.gemini/settings.json`) and OpenCode (`mcp` in `~/.config/opencode/opencode.json`). Gemini CLI only starts it in folders you trust. It finds the pane it runs in from its parent processes and passes each call to the app over a socket only you can open. Started outside UzTerm, it offers no tools.
+- The agent tools are a small MCP server that UzTerm's own binary runs. UzTerm registers it with every Claude Code account (`claude mcp add -s user uzterm`) every Codex home (`[mcp_servers.uzterm]` in `config.toml`), Gemini CLI (`mcpServers` in `~/.gemini/settings.json`), OpenCode (`mcp` in `~/.config/opencode/opencode.json`), Antigravity (`~/.gemini/config/mcp_config.json`), Grok Build (`[mcp_servers.uzterm]` in `~/.grok/config.toml`), Copilot CLI (`~/.copilot/mcp-config.json`) and Cursor CLI (`~/.cursor/mcp.json`, only when the CLI is installed, since the Cursor editor reads it too). Gemini CLI only starts it in folders you trust. It finds the pane it runs in from its parent processes and passes each call to the app over a socket only you can open. Started outside UzTerm, it offers no tools.
 - Everything UzTerm keeps is in `~/.uzterm`.
 
 ## Privacy
 
-No account, no telemetry, no analytics. UzTerm makes two kinds of requests on its own, and a third if you turn on Telegram. One is the update check: it asks GitHub for the latest UzTerm release every few hours, without sending anything about you or your Mac. The other is the limits check for Claude accounts. It goes straight from your Mac to Anthropic with that account's own login, which is read from the macOS keychain and never stored or sent anywhere else. Codex limits are read from local session files. Your conversations stay where each agent keeps them, and UzTerm only reads them. Moving or forking a conversation to another account copies its file between the two accounts' folders on your Mac.
+No account, no telemetry, no analytics. UzTerm makes two kinds of requests on its own, and more only if you turn on Telegram or ntfy. One is the update check: it asks GitHub for the latest UzTerm release every hour, without sending anything about you or your Mac. The other is the limits check for Claude accounts. It goes straight from your Mac to Anthropic with that account's own login, which is read from the macOS keychain and never stored or sent anywhere else. Codex limits are read from local session files. Your conversations stay where each agent keeps them, and UzTerm only reads them. Moving or forking a conversation to another account copies its file between the two accounts' folders on your Mac.
 
 The **agent tools** never leave your computer: the agents talk to UzTerm over a local socket only your user can open.
 
 **Telegram** is off until you turn it on. Then UzTerm talks only to Telegram's API with your bot's token, and only to the chat you paired. Its messages carry the pane's name, project, account and (unless you turn it off) the last lines of its screen, so they pass through Telegram's servers. The token stays in UzTerm's settings on your computer.
+
+**ntfy** is off until you turn it on. Then notifications (the pane's name, project and the notification's text) are posted to the ntfy server you set, `ntfy.sh` unless you change it, on a topic UzTerm makes up at random. Anyone who knows the topic name can read it, so keep it to yourself, or run your own ntfy server.
 
 ## Build from source
 
@@ -161,7 +165,7 @@ npm run dist:win   # installer (on Windows)
 
 [MIT](LICENSE) © [Uzmoon](https://uzmoon.com)
 
-UzTerm is an independent project and is not affiliated with Anthropic, OpenAI, Google or the OpenCode project. Claude, Claude Code, ChatGPT, Codex, Gemini and OpenCode are trademarks of their owners.
+UzTerm is an independent project and is not affiliated with Anthropic, OpenAI, Google, xAI, GitHub, Anysphere (Cursor) or the OpenCode project. Claude, Claude Code, ChatGPT, Codex, Gemini, Antigravity, Grok, GitHub Copilot, Cursor and OpenCode are trademarks of their owners.
 
 ---
 
@@ -212,7 +216,7 @@ Bilgisayardan kalktığında da sana ulaşırlar: bir ajan işini bitirince ya d
 - **Ayak altında dolaşmayan bölmeler.** Sağa ya da aşağı böl, ya da 2, 3, 4, 6 panelli bir yerleşim seç. Paneli başlığından sürükleyip taşı, yer değiştir ya da başka bir sekmeye bırak. Panel başlığına çift tıkla, sekmenin tamamını kaplasın. Bir paneli başlığındaki butonla ya da sekme çubuğuna bırakarak kendi sekmesine geri al; sekmedeki panel sayısına tıklarsan her panel ayrı sekmeye geçer. Sekmeye, panele ya da klasöre çift tıkla, adını değiştir.
 - **Yollara ve linklere tıkla.** Herhangi bir çıktıdaki dosya yoluna (`Read(/tmp/shot.png)`, `src/app.ts:12`) `⌘`+tıkla, kendi uygulamasında açılsın; klasör Finder'da açılır, web linkleri tarayıcıda. Programlar ve betikler yalnızca Finder'da gösterilir, asla çalıştırılmaz.
 - **Terminalde arama.** Canlı eşleşme sayısı, büyük/küçük harf, tam kelime ve regex; `⌘G` / `⇧⌘G` ile sonrakine, öncekine geç.
-- **Kendini günceller.** Yeni sürümler arka planda iner, tek bir yeniden başlatmayla kurulur; oturumların bu sırada çalışmaya devam eder.
+- **Kendini günceller.** Yeni sürümler arka planda iner, uygulamadan çıkınca ya da UzTerm arka plandayken kurulur; oturumların bu sırada çalışmaya devam eder.
 - **Arkasında gökyüzü olan temalar.** 20 tema: her biri kendi sahnesiyle 8 Uzmoon uzay teması (ay, kutup ışıkları, bulutsu, yörünge, kuyruklu yıldız…), sakin özgün temalar ve bilinen klasikler (Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox…). Sistemin açık/koyu moduna uyar; istersen kendi arka plan resmini koy, gücünü, bulanıklığını ve saydamlığını ayarla.
 - **İstediğin gibi yaz.** Kurulu yazı tiplerinden seçim, kalınlık, satır yüksekliği, harf aralığı, imleç biçimi, kenar boşluğu, etkin olmayan panelleri soluklaştırma. WebGL ile çizim.
 - **macOS, Linux ve Windows.** Linux (AppImage, deb) ve Windows sürümleri önizleme: kısayollar orada Ctrl+Shift'e geçer, güncellemeler kurulmaz, haber verilir.
@@ -250,9 +254,9 @@ Bilgisayardan kalktığında da sana ulaşırlar: bir ajan işini bitirince ya d
    xattr -dr com.apple.quarantine /Applications/UzTerm.app
    ```
 
-Bundan sonra UzTerm kendini günceller: yeni sürüm çıkınca arka planda iner ve kenar çubuğunun altında **Yeniden başlat ve güncelle** düğmesi belirir. Otomatik indirmeyi **Ayarlar → Sistem**'den kapatabilirsin.
+Bundan sonra UzTerm kendini günceller. Saatte bir yeni sürüm var mı diye bakar ve arka planda indirir. Güncelleme uygulamadan çıkınca ya da UzTerm 15 dakika arka planda kalınca kurulur (yeni sürüm öne fırlamadan açılır); oturumların bu sırada çalışmaya devam eder. Daha erken kurmak için kenar çubuğunun altındaki **Yeniden başlat ve güncelle**'ye bas. Otomatik güncellemeyi **Ayarlar → Sistem**'den kapatırsan UzTerm yalnızca yeni sürüm çıktığını haber verir; indirmeyi ve yeniden başlatmayı sen yaparsın.
 
-UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bulur. Ajan çalıştırmak için [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex CLI](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli) ya da [OpenCode](https://opencode.ai)'dan en az biri kurulu olmalı. Onlar olmadan da UzTerm, oturumlarını kaybetmeyen normal bir terminaldir.
+UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bulur. Ajan çalıştırmak için [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex CLI](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [OpenCode](https://opencode.ai), Antigravity CLI, Grok Build, [GitHub Copilot CLI](https://github.com/github/copilot-cli) ya da [Cursor CLI](https://cursor.com/cli)'dan en az biri kurulu olmalı. Onlar olmadan da UzTerm, oturumlarını kaybetmeyen normal bir terminaldir.
 
 ### Linux ve Windows (önizleme)
 
@@ -277,7 +281,8 @@ UzTerm ilk açılışta Mac'indeki Claude Code ve Codex hesaplarını kendisi bu
 | Paneli kapat | `⌘W` | Yazı boyutu | `⌘=` `⌘-` `⌘0` |
 | Hesap değiştir | `⇧⌘S` | Konuşmayı çatalla | `⇧⌘K` |
 | Oturumlarda ara | `⇧⌘F` | Paneli kendi sekmesine taşı | `⇧⌘T` |
-| Her paneli ayrı sekmeye ayır | `⌥⇧⌘T` | | |
+| Her paneli ayrı sekmeye ayır | `⌥⇧⌘T` | Seni bekleyen ajana git | `⌘J` |
+| Değişiklikleri göster (diff) | `⇧⌘E` | | |
 
 Linux ve Windows'ta: ⌘ → Ctrl+Shift, ⇧⌘ → Ctrl+Alt+Shift; sekme numaraları, yazı boyutu ve ayarlar düz Ctrl'de kalır.
 
@@ -286,18 +291,21 @@ Linux ve Windows'ta: ⌘ → Ctrl+Shift, ⇧⌘ → Ctrl+Alt+Shift; sekme numara
 - Pencere, ekranda [xterm.js](https://xtermjs.org) (WebGL) kullanan bir Electron uygulamasıdır. Kabuklar ise **`uzterm-daemon`** içinde çalışır: tüm pty'leri ([node-pty](https://github.com/microsoft/node-pty)) tutan ve pencereyle bir Unix soketi (Windows'ta adlandırılmış kanal) üzerinden konuşan küçük bir arka plan süreci.
 - Pencereyi kapatmak ya da çökmesi daemon'a dokunmaz. Sonraki pencere ona bağlanır ve her ekranı tam bıraktığın gibi geri alır.
 - Daemon her oturumun çıktısını diske yazar. Bilgisayar yeniden başladıktan sonra oturumlar çıktılarıyla geri gelir; çalışan ajanlar sahip oldukları sohbet kimliğiyle `--resume` ile yeniden başlatılır.
-- Ajanlar süreç adından tanınır; sohbet kimliği ve çalışıyor/bekliyor durumu Claude Code'un kendi oturum kaydından okunur. Kabuğuna hiçbir şey eklenmez.
+- Ajanlar süreç adından tanınır; sohbet kimliği ve çalışıyor/bekliyor durumu her ajanın kendi dosyalarından (örneğin Claude Code'un oturum kaydından) ya da ajanın terminale bildirdiğinden (Gemini'nin pencere başlığı, Antigravity, Copilot ve Grok'un OSC 7501'i) okunur. Kabuğuna hiçbir şey eklenmez.
+- Ayrı dallar, `~/.uzterm/worktrees/<repo>/<ad>` altında `uz/<ad>` dalındaki git worktree'leridir; devir özetleri `~/.uzterm/handovers` içindeki Markdown dosyalarıdır.
 - `⌘Q` ile çıkınca oturumların arka planda çalışmaya devam eder. Hepsini durdurmak için **Ayarlar → Sistem → Tüm oturumları durdur ve çık**.
-- Ajan araçları, UzTerm'in kendi programının çalıştırdığı küçük bir MCP sunucusudur. UzTerm onu her Claude Code hesabına (`claude mcp add -s user uzterm`) her Codex klasörüne (`config.toml` içinde `[mcp_servers.uzterm]`), Gemini CLI'a (`~/.gemini/settings.json` içinde `mcpServers`) ve OpenCode'a (`~/.config/opencode/opencode.json` içinde `mcp`) kaydeder. Gemini CLI onu yalnızca güvendiğin klasörlerde başlatır. Hangi panelde çalıştığını üst süreçlerinden bulur ve her isteği uygulamaya yalnızca senin açabildiğin bir soket üzerinden iletir. UzTerm dışında başlatılırsa hiç araç sunmaz.
+- Ajan araçları, UzTerm'in kendi programının çalıştırdığı küçük bir MCP sunucusudur. UzTerm onu her Claude Code hesabına (`claude mcp add -s user uzterm`) her Codex klasörüne (`config.toml` içinde `[mcp_servers.uzterm]`), Gemini CLI'a (`~/.gemini/settings.json` içinde `mcpServers`), OpenCode'a (`~/.config/opencode/opencode.json` içinde `mcp`), Antigravity'ye (`~/.gemini/config/mcp_config.json`), Grok Build'e (`~/.grok/config.toml` içinde `[mcp_servers.uzterm]`), Copilot CLI'a (`~/.copilot/mcp-config.json`) ve Cursor CLI'a (`~/.cursor/mcp.json`; Cursor editörü de bu dosyayı okuduğu için yalnızca CLI kuruluysa) kaydeder. Gemini CLI onu yalnızca güvendiğin klasörlerde başlatır. Hangi panelde çalıştığını üst süreçlerinden bulur ve her isteği uygulamaya yalnızca senin açabildiğin bir soket üzerinden iletir. UzTerm dışında başlatılırsa hiç araç sunmaz.
 - UzTerm'in sakladığı her şey `~/.uzterm` klasöründedir.
 
 ## Gizlilik
 
-Hesap yok, telemetri yok, analitik yok. UzTerm kendi başına iki tür istek yapar, Telegram'ı açarsan bir üçüncüsü. Biri güncelleme denetimidir: birkaç saatte bir GitHub'a en son UzTerm sürümünü sorar, senin ya da Mac'in hakkında hiçbir şey göndermez. Diğeri Claude hesaplarının limit sorgusudur: doğrudan Mac'inden Anthropic'e, o hesabın kendi girişiyle gider. Giriş bilgisi macOS anahtar zincirinden okunur, hiçbir yerde saklanmaz ve başka hiçbir yere gönderilmez. Codex limitleri yerel oturum dosyalarından okunur. Sohbetlerin her ajanın tuttuğu yerde kalır, UzTerm onları yalnızca okur. Bir konuşmayı başka bir hesaba taşımak ya da orada çatallamak, dosyasını Mac'indeki iki hesap klasörü arasında kopyalar.
+Hesap yok, telemetri yok, analitik yok. UzTerm kendi başına iki tür istek yapar; Telegram'ı ya da ntfy'ı açarsan fazlası. Biri güncelleme denetimidir: saatte bir GitHub'a en son UzTerm sürümünü sorar, senin ya da Mac'in hakkında hiçbir şey göndermez. Diğeri Claude hesaplarının limit sorgusudur: doğrudan Mac'inden Anthropic'e, o hesabın kendi girişiyle gider. Giriş bilgisi macOS anahtar zincirinden okunur, hiçbir yerde saklanmaz ve başka hiçbir yere gönderilmez. Codex limitleri yerel oturum dosyalarından okunur. Sohbetlerin her ajanın tuttuğu yerde kalır, UzTerm onları yalnızca okur. Bir konuşmayı başka bir hesaba taşımak ya da orada çatallamak, dosyasını Mac'indeki iki hesap klasörü arasında kopyalar.
 
 **Ajan araçları** bilgisayarından hiç çıkmaz: ajanlar UzTerm'le yalnızca senin kullanıcının açabildiği yerel bir soket üzerinden konuşur.
 
 **Telegram** sen açana kadar kapalıdır. Açınca UzTerm yalnızca botunun token'ıyla Telegram'ın API'sine ve yalnızca eşleştirdiğin sohbete konuşur. Mesajlarda panelin adı, projesi, hesabı ve (kapatmadıysan) ekranının son satırları olur; yani Telegram'ın sunucularından geçerler. Token bilgisayarındaki UzTerm ayarlarında kalır.
+
+**ntfy** sen açana kadar kapalıdır. Açınca bildirimler (panelin adı, projesi ve bildirimin metni) ayarladığın ntfy sunucusuna (değiştirmezsen `ntfy.sh`), UzTerm'in rastgele uydurduğu bir kanala gönderilir. Kanal adını bilen herkes okuyabilir; o yüzden kendine sakla ya da kendi ntfy sunucunu kur.
 
 ## Kaynaktan derleme
 
@@ -318,4 +326,4 @@ npm run dist:win   # kurulum dosyası (Windows'ta)
 
 [MIT](LICENSE) © [Uzmoon](https://uzmoon.com)
 
-UzTerm bağımsız bir projedir; Anthropic, OpenAI, Google ya da OpenCode projesiyle bağlantısı yoktur. Claude, Claude Code, ChatGPT, Codex, Gemini ve OpenCode sahiplerinin ticari markalarıdır.
+UzTerm bağımsız bir projedir; Anthropic, OpenAI, Google, xAI, GitHub, Anysphere (Cursor) ya da OpenCode projesiyle bağlantısı yoktur. Claude, Claude Code, ChatGPT, Codex, Gemini, Antigravity, Grok, GitHub Copilot, Cursor ve OpenCode sahiplerinin ticari markalarıdır.
