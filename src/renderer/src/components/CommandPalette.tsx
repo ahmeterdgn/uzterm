@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Archive, ClockArrowLeft, Columns2, GitFork, Gauge, Globe, Maximize2, SquareArrowOutUpRight, Ungroup, Plus, Power, Rows2, Search, Settings, SquareTerminal, Users, LayoutGrid } from 'lucide-react'
+import { Archive, Bell, Bot, ClockArrowLeft, Columns2, FileDiff, GitFork, Gauge, Globe, Maximize2, SquareArrowOutUpRight, Ungroup, Plus, Power, Rows2, Search, Settings, SquareTerminal, Users, LayoutGrid } from 'lucide-react'
 import { terms } from '../lib/terms'
 import { uz } from '../api'
-import { activePaneId, applyLayout, forkConversation, paneMeta, switchAccount, switchTargets, closeOverlay, toggleZoomPane, paneToTab, splitTabApart, focusPane, openOverlay, openTab, paneCwd, paneProfile, paneTitle, setView, splitPane, updateSettings, useApp } from '../store/app'
+import { activePaneId, applyLayout, forkConversation, handoverTargets, jumpToWaiting, moveToAgent, waitingItems, paneMeta, switchAccount, switchTargets, closeOverlay, toggleZoomPane, paneToTab, splitTabApart, focusPane, openOverlay, openTab, paneCwd, paneProfile, paneTitle, setView, splitPane, updateSettings, useApp } from '../store/app'
 import { resumeLaunch } from '../lib/launch'
 import { ago, baseName } from '../lib/format'
 import { t, useLang, kbd } from '../lib/i18n'
 import { paneStatus, StatusDot } from './bits'
+import { knownGit } from '../lib/git'
 
 interface Item {
   id: string
@@ -79,7 +80,17 @@ export function CommandPalette() {
       if (p.hidden || p.kind === 'shell') continue
       cmds.push({ id: `with-${p.id}`, group: t('palette.cmd'), label: t('palette.newAgentWith', { name: p.name }), icon: <span className="chip-dot" style={{ background: p.color }} />, run: () => openOverlay({ type: 'newAgent', profileId: p.id }) })
     }
+    const waiting = waitingItems(st).length
+    if (waiting) cmds.push({ id: 'waiting', group: t('palette.cmd'), label: t('menu.jumpWaiting'), hint: `${waiting}`, icon: <Bell size={15} />, keys: '⌘J', run: jumpToWaiting })
     const here = activePaneId()
+    if (here && knownGit(paneCwd(here, st))) {
+      cmds.push({ id: 'changes', group: t('palette.cmd'), label: t('git.changes'), icon: <FileDiff size={15} />, keys: '⇧⌘E', run: () => openOverlay({ type: 'changes', paneId: here }) })
+    }
+    if (here) {
+      for (const p of handoverTargets(here, st)) {
+        cmds.push({ id: `hand-${p.id}`, group: t('palette.cmd'), label: t('handover.palette', { name: p.name }), icon: <Bot size={15} />, run: () => void moveToAgent(here, p.id) })
+      }
+    }
     if (here) {
       for (const p of switchTargets(here, st)) {
         cmds.push({

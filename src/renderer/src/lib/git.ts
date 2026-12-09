@@ -21,6 +21,11 @@ export function gitInfoOf(cwd: string, maxAge = 30_000): Promise<GitInfo | null>
   return wait
 }
 
+/** What is already known about `cwd`, without asking. */
+export function knownGit(cwd: string): GitInfo | null {
+  return cache.get(cwd)?.info ?? null
+}
+
 /** Forgets what is known, after a worktree was made or removed. */
 export function forgetGit(): void {
   cache.clear()

@@ -256,7 +256,7 @@
       <p>In <em>New agent</em> (<kbd>⌘N</kbd>), when the folder is a git repository, the account is not a plain shell and <strong>Start</strong> is <strong>New conversation</strong>, tick <strong>Work on a separate branch (made from <em>&lt;branch&gt;</em>)</strong>. The agent then runs in its own git worktree, <code>~/.uzterm/worktrees/&lt;repo&gt;/&lt;name&gt;</code>, on a new branch <code>uz/&lt;name&gt;</code> made from where your folder is now. The pane header shows the branch.</p>
 
       <h3 id="branches-changes">Show changes<a class="anchor" href="#branches-changes" aria-label="Link to this section">#</a></h3>
-      <p>Press <kbd>⇧⌘E</kbd> (<strong>Show Changes…</strong> in the menu), or click the changes button in the pane header, to see what changed as a diff, uncommitted and new files included. It works in any git folder: on an agent's branch it compares with the branch it was made from, elsewhere with the last commit (<code>HEAD</code>).</p>
+      <p>Press <kbd>⇧⌘E</kbd> (<strong>Shell → Show Changes…</strong> in the menu, or <em>Changes</em> in the command palette <kbd>⌘P</kbd>), or click the branch name in the status bar at the bottom, to see what changed as a diff, uncommitted and new files included. It works in any git folder: on an agent's branch it compares with the branch it was made from, elsewhere with the last commit (<code>HEAD</code>).</p>
 
       <h3 id="branches-finish">Commit, merge or delete<a class="anchor" href="#branches-finish" aria-label="Link to this section">#</a></h3>
       <p>For an agent's branch, the changes window can also:</p>

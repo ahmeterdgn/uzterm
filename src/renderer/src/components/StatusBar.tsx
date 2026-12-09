@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Cpu, Feather, FolderOpen, Hash } from 'lucide-react'
+import { Cpu, Feather, FolderOpen, GitBranch, Hash, Hourglass } from 'lucide-react'
 import { uz } from '../api'
-import { activePaneId, paneMeta, paneProfile, setView, useApp } from '../store/app'
-import { bytesKiB, tildify, tokens } from '../lib/format'
+import { activePaneId, openOverlay, paneMeta, paneProfile, setView, useApp } from '../store/app'
+import { useGitInfo } from '../lib/git'
+import { bytesKiB, clock, tildify, tokens } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
 import { AccountChip, paneStatus, spendDetails, spendLabel, StatusDot, statusText, windowLabel } from './bits'
 import { agentShort } from '@shared/agents'
@@ -16,11 +17,13 @@ export function StatusBar() {
   const usage = useApp((s) => s.usage.find((u) => u.profileId === profile?.id))
   const home = useApp((s) => s.home)
   const spend = useApp((s) => (paneId ? s.spend[paneMeta(paneId, s)?.agent?.sessionId || ''] : undefined))
+  const parked = useApp((s) => (paneId ? s.parked[paneId] : undefined))
   const [flash, setFlash] = useState<string | null>(null)
+  const cwd = meta?.agent?.cwd || meta?.cwd || ''
+  const repo = useGitInfo(meta?.alive && cwd ? cwd : undefined)
   if (!paneId) return <footer className="statusbar" />
 
   const status = paneStatus(meta, attention)
-  const cwd = meta?.agent?.cwd || meta?.cwd || ''
   const heavy = (meta?.cpu || 0) > 120
   const sid = meta?.agent?.sessionId
 
@@ -38,12 +41,28 @@ export function StatusBar() {
           {meta?.agent ? `${agentShort(meta.agent.kind)} · ${statusText(status, meta)}` : statusText(status, meta)}
         </span>
         {meta?.restored && <span className="sb-tag">{t('pane.restored')}</span>}
+        {parked && (
+          <button className="sb-link warn" title={t('limit.parkedHint')} onClick={() => openOverlay({ type: 'switchAccount', paneId, mode: 'agent' })}>
+            <Hourglass size={12} />
+            {t('wait.parked', { time: clock(parked.until) })}
+          </button>
+        )}
       </div>
       <div className="sb-mid">
         {cwd && (
           <button className="sb-link" title={t('status.reveal')} onClick={() => void uz.app.openPath(cwd)}>
             <FolderOpen size={12} />
             {tildify(cwd, home)}
+          </button>
+        )}
+        {repo && (
+          <button
+            className={`sb-link${repo.worktree ? ' sb-branch' : ''}`}
+            title={`${repo.worktree ? t('git.branchHint', { branch: repo.branch, base: repo.worktree.base }) : t('git.changes')} ⇧⌘E`}
+            onClick={() => openOverlay({ type: 'changes', paneId })}
+          >
+            <GitBranch size={12} />
+            {repo.branch}
           </button>
         )}
       </div>

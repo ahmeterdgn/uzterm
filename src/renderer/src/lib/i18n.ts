@@ -116,6 +116,8 @@ const S = {
   'limit.warnBody': ['{window} limit at {pct}%: at this pace it fills at {fill}, before it resets at {reset}.', '{window} limit %{pct}: bu hızla {fill} itibarıyla dolar, oysa sıfırlanma {reset}.'],
   'limit.fillsAt': ['full by {time} at this pace', 'bu hızla {time} dolar'],
   'handover.tab': ['Another agent', 'Başka ajan'],
+  'handover.palette': ['Hand this work to {name}', 'Bu işi {name} ajanına devret'],
+  'menu.jumpWaiting': ['Go to agent waiting for you', 'Seni bekleyen ajana git'],
   'handover.title': ['Hand to another agent', 'Başka bir ajana devret'],
   'handover.hint': ['Continue this work with another agent, such as Codex when Claude is out of usage', 'Bu işe başka bir ajanla devam et; örneğin Claude limiti dolunca Codex ile'],
   'handover.body': ['{from} stops here. What was asked and done is written to a file, and the agent you pick starts in this pane, reads it and carries on. The old conversation stays in the vault.', '{from} burada durur. İstenenler ve yapılanlar bir dosyaya yazılır; seçtiğin ajan bu panelde başlar, dosyayı okur ve devam eder. Eski konuşma kasada kalır.'],

@@ -3823,3 +3823,7 @@ button.switch-row:disabled {
   color: var(--accent);
   background: var(--accent-soft);
 }
+
+.sb-link.sb-branch {
+  color: var(--accent);
+}
