@@ -649,11 +649,14 @@ function registerIpc(): void {
     if (process.platform === 'darwin') app.dock?.setBadge(n > 0 ? String(n) : '')
     else app.setBadgeCount(n)
   })
-  // A drop from Finder leaves Finder the active app, so what is typed next went there.
+  // A drop from Finder leaves Finder the active app, so what is typed next went
+  // there. The page must get the keyboard too: after a drop from outside, the
+  // window can be in front while its web view still does not take keys.
   handle('app:activate', () => {
     if (!win || win.isDestroyed()) return
     if (process.platform === 'darwin') app.focus({ steal: true })
     win.focus()
+    win.webContents.focus()
   })
   handle('app:bounce', () => {
     if (process.platform === 'darwin' && win && !win.isFocused()) app.dock?.bounce('informational')

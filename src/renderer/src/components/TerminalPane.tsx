@@ -346,8 +346,12 @@ export function TerminalPane({ paneId, visible, active }: Props) {
     focusPane(paneId)
     h.term.paste(paths.map((p) => escapePath(p)).join(' ') + ' ')
     h.term.focus()
-    // Dropping does not bring the window forward: without this, typing goes on in the app the file came from.
-    void uz.app.activate().then(() => h.term.focus())
+    // Dropping does not bring the window forward: without this, typing goes on in
+    // the app the file came from. Once more a moment later, as Finder may take
+    // itself forward again while it finishes the drag.
+    const activate = () => void uz.app.activate().then(() => h.term.focus())
+    activate()
+    setTimeout(activate, 250)
   }
 
   return (
