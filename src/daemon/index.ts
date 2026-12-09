@@ -64,12 +64,13 @@ function writeAtomic(file: string, data: string): void {
 }
 
 let recordsTimer: NodeJS.Timeout | undefined
+// At most one write every 800 ms: sessions busy all the time must not keep putting it off.
 function saveRecordsSoon(): void {
-  clearTimeout(recordsTimer)
-  recordsTimer = setTimeout(saveRecords, 800)
+  recordsTimer ??= setTimeout(saveRecords, 800)
 }
 function saveRecords(): void {
   clearTimeout(recordsTimer)
+  recordsTimer = undefined
   const list: SessionMeta[] = [...saved.values(), ...[...sessions.values()].map((s) => s.meta)]
   try {
     writeAtomic(paths.sessions, JSON.stringify(list))

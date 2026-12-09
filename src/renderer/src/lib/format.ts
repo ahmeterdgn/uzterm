@@ -53,12 +53,17 @@ export function ago(ts: number): string {
   return new Date(ts).toLocaleDateString()
 }
 
+// Made once: toLocaleTimeString builds a new formatter on every call, and the
+// sidebar asks for these each time it draws.
+const timeFmt = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' })
+const dayFmt = new Intl.DateTimeFormat([], { weekday: 'short', day: 'numeric', month: 'short' })
+
 export function clock(ts: number | string | undefined): string {
   if (!ts) return ''
   const d = new Date(ts)
   const sameDay = d.toDateString() === new Date().toDateString()
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  return sameDay ? time : `${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} ${time}`
+  const time = timeFmt.format(d)
+  return sameDay ? time : `${dayFmt.format(d)} ${time}`
 }
 
 export function pctColor(p: number): string {

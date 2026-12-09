@@ -5,6 +5,8 @@ import { SerializeAddon } from '@xterm/addon-serialize'
 import type { CreateSessionOptions, SessionMeta } from '../shared/types'
 import { oscNotice, programStatus } from './osc'
 
+const TITLE_EVERY = 500
+
 /** Environment variables of the terminal UzTerm was started from, which must not leak into new shells. */
 const STRIP_EXACT = new Set([
   'CLAUDECODE',
@@ -93,6 +95,8 @@ export class Session {
   private pendingLaunch?: string
   private launchTimer?: NodeJS.Timeout
   private launchDeadline?: NodeJS.Timeout
+  private titleTimer?: NodeJS.Timeout
+  private titleSentAt = 0
   /** Number of clients that render this session; when 0 the headless terminal answers queries. */
   viewers = 0
   savedAt = 0
@@ -190,9 +194,19 @@ export class Session {
     this.term.onData((d) => {
       if (this.viewers === 0 && this.meta.alive) this.proc.write(d)
     })
+    // Agents spin a glyph in the title many times a second; the UI hears of it
+    // at most twice a second (any other news carries the latest title too).
     this.term.onTitleChange((t) => {
       this.meta.title = t
-      this.hooks.onMeta(this)
+      if (this.titleTimer) return
+      const send = () => {
+        this.titleTimer = undefined
+        this.titleSentAt = Date.now()
+        this.hooks.onMeta(this)
+      }
+      const wait = this.titleSentAt + TITLE_EVERY - Date.now()
+      if (wait <= 0) send()
+      else this.titleTimer = setTimeout(send, wait)
     })
     this.term.onBell(() => {
       this.meta.bellAt = Date.now()
@@ -269,6 +283,7 @@ export class Session {
   }
 
   dispose(): void {
+    clearTimeout(this.titleTimer)
     clearTimeout(this.launchTimer)
     clearTimeout(this.launchDeadline)
     this.term.dispose()

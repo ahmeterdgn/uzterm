@@ -24,6 +24,7 @@ function paneTheme(s: Settings, systemDark: boolean) {
 import { t, useLang } from '../lib/i18n'
 import { isAppShortcut } from '../lib/keys'
 import { fileLinkProvider } from '../lib/fileLinks'
+import { quietWhileHidden } from '../lib/quietTerm'
 import { FindBar } from './FindBar'
 
 const IS_MAC = /Mac/.test(navigator.platform)
@@ -39,6 +40,9 @@ export function TerminalPane({ paneId, visible, active }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const handle = useRef<TermHandle | null>(null)
   const webgl = useRef<WebglAddon | null>(null)
+  const shown = useRef(visible)
+  shown.current = visible
+  const catchUp = useRef<() => void>(() => {})
   const sessionId = useApp((s) => s.panes[paneId]?.sessionId)
   const epoch = useApp((s) => s.epoch)
   const settings = useApp((s) => s.settings)
@@ -103,6 +107,7 @@ export function TerminalPane({ paneId, visible, active }: Props) {
       })
     )
     term.open(host.current!)
+    catchUp.current = quietWhileHidden(term, () => !shown.current)
 
     const sid = () => useApp.getState().panes[paneId]?.sessionId
     const input = (d: string) => {
@@ -292,6 +297,7 @@ export function TerminalPane({ paneId, visible, active }: Props) {
           webgl.current = null
         }
       }
+      catchUp.current()
     } else if (webgl.current) {
       webgl.current.dispose()
       webgl.current = null
