@@ -114,6 +114,7 @@ const api = {
     tools: () => invoke('app:tools'),
     quitStop: () => invoke('app:quitStop'),
     paths: () => invoke('app:paths'),
+    log: (msg: string, data?: unknown) => invoke('app:log', msg, data),
     pathForFile: (f: File) => webUtils.getPathForFile(f),
     onMenu: (cb: (cmd: string) => void) => on('menu', cb),
     onFocusPane: (cb: (paneId: string) => void) => on('focus-pane', cb),

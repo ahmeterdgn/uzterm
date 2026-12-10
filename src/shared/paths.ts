@@ -27,6 +27,10 @@ export const paths = {
   get daemonLog() {
     return join(uztermHome(), 'daemon.log')
   },
+  /** What the window went through: drops, hangs, reloads. */
+  get appLog() {
+    return join(uztermHome(), 'app.log')
+  },
   get sessions() {
     return join(uztermHome(), 'sessions.json')
   },

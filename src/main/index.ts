@@ -234,6 +234,20 @@ function applyNativeTheme(): void {
   nativeTheme.themeSource = s.themeMode === 'system' ? 'system' : LIGHT_THEME_IDS.includes(s.theme) ? 'light' : 'dark'
 }
 
+// What the window went through, so a hang or a lost drop can be looked into
+// afterwards. Cut to its newer half once over 512 KB.
+function appLog(msg: string, data?: unknown): void {
+  try {
+    const st = fs.statSync(paths.appLog, { throwIfNoEntry: false })
+    if (st && st.size > 512 * 1024) fs.writeFileSync(paths.appLog, fs.readFileSync(paths.appLog, 'utf8').slice(-256 * 1024))
+    fs.appendFileSync(paths.appLog, `${new Date().toISOString()} ${msg}${data === undefined ? '' : ` ${JSON.stringify(data)}`}\n`)
+  } catch {
+    // never let the log get in the way
+  }
+}
+
+let reloads: number[] = []
+
 function createWindow(): void {
   applyNativeTheme()
   const saved = readJson<Bounds>(boundsFile, { width: 1280, height: 820 })
@@ -281,6 +295,28 @@ function createWindow(): void {
   win.on('closed', () => {
     win = null
     rendererReady = false
+  })
+  appLog('window opened', { version: app.getVersion() })
+  win.on('close', () => appLog('window closed'))
+  // A page that stops answering is started again: the sessions live in the
+  // daemon, so nothing is lost, and the window does not stay frozen until it is
+  // closed by hand. A few times a minute at most, so a page that hangs again on
+  // load does not go round forever.
+  win.webContents.on('unresponsive', () => {
+    appLog('window unresponsive')
+    if (!win || win.isDestroyed()) return
+    const now = Date.now()
+    reloads = reloads.filter((t) => now - t < 60_000)
+    if (reloads.length >= 3) return appLog('window still unresponsive, not reloading again this minute')
+    reloads.push(now)
+    win.webContents.forcefullyCrashRenderer()
+  })
+  win.webContents.on('responsive', () => appLog('window responsive again'))
+  win.webContents.on('render-process-gone', (_e, d) => {
+    appLog('window page gone', d)
+    if (!win || win.isDestroyed() || d.reason === 'clean-exit') return
+    rendererReady = false
+    win.webContents.reload()
   })
   win.on('focus', () => send('window:focus', true))
   win.on('blur', () => send('window:focus', false))
@@ -714,6 +750,7 @@ function registerIpc(): void {
   handle('app:tools', async () => ({ claude: await commandExists('claude'), codex: await commandExists('codex') }))
   handle('app:quitStop', () => quitAndStop())
   handle('app:paths', () => ({ home: paths.home, log: paths.daemonLog }))
+  handle('app:log', (msg: string, data?: unknown) => appLog(`page ${String(msg).slice(0, 80)}`, data))
   handle('app:dark', () => nativeTheme.shouldUseDarkColors)
 }
 

@@ -355,8 +355,11 @@ export function TerminalPane({ paneId, visible, active }: Props) {
     // The drop's data is gone once this handler returns; the File objects stay.
     const files = [...e.dataTransfer.files]
     const uris = files.length ? [] : fileUris(e.dataTransfer.getData('text/uri-list'))
+    const info = { types: [...e.dataTransfer.types], allowed: e.dataTransfer.effectAllowed, files: files.length, bytes: files.reduce((n, f) => n + f.size, 0) }
+    const at = performance.now()
     void droppedPaths(files, uris).then((paths) => {
       if (paths.length) h.term.paste(paths.map((p) => escapePath(p)).join(' ') + ' ')
+      void uz.app.log('drop', { ...info, pasted: paths.length, ms: Math.round(performance.now() - at) })
     })
   }
 

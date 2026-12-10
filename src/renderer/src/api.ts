@@ -156,6 +156,8 @@ export interface Uz {
     tools(): Promise<{ claude: boolean; codex: boolean }>
     quitStop(): Promise<void>
     paths(): Promise<{ home: string; log: string }>
+    /** Adds a line to UzTerm's app.log, for looking into a problem afterwards. */
+    log(msg: string, data?: unknown): Promise<void>
     pathForFile(f: File): string
     onMenu(cb: (cmd: string) => void): Off
     onFocusPane(cb: (paneId: string) => void): Off
