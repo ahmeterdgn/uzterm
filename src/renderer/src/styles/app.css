@@ -425,7 +425,20 @@ body.side-dragging .side-row:hover:not(.drop-merge),
 body.side-dragging .side-group-head:hover:not(.drop-into) {
   background: transparent;
 }
-body.side-dragging .side-row:hover .side-row-x {
+body.side-dragging .side-row:hover .side-row-ctx {
+  font-size: 10px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.side-row-ctx.warm,
+.sb-ctx.warm {
+  color: var(--warn);
+}
+.side-row-ctx.hot,
+.sb-ctx.hot {
+  color: var(--danger);
+}
+.side-row-x {
   display: none !important;
 }
 .side-folder-empty {
@@ -1539,6 +1552,7 @@ body.side-dragging .side-row:hover .side-row-x {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   border: 0;
   background: transparent;
   height: 28px;

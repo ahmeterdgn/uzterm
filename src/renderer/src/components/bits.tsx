@@ -16,6 +16,14 @@ export function paneStatus(meta: SessionMeta | undefined, attention: boolean): P
   return 'shell'
 }
 
+/** From this size a conversation's context shows next to it in the sidebar. */
+export const CTX_SHOW = 100_000
+
+/** How heavy a context is: every step the agent takes reads all of it again. */
+export function contextLevel(n: number): '' | 'warm' | 'hot' {
+  return n >= 250_000 ? 'hot' : n >= 150_000 ? 'warm' : ''
+}
+
 export function StatusDot({ status, size = 8 }: { status: PaneStatus; size?: number }) {
   return <span className={`dot dot-${status}`} style={{ width: size, height: size }} />
 }

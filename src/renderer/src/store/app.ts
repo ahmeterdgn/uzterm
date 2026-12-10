@@ -312,6 +312,17 @@ export async function boot(): Promise<void> {
 // ---------------------------------------------------------------------------
 // Creating sessions
 
+/**
+ * The context size at which Claude Code sums up a conversation, for every
+ * session UzTerm starts: also a `claude` typed in a shell pane picks it up.
+ * An account's own setting for it still wins.
+ */
+function withCompact(env: Record<string, string> | undefined, s: AppState): Record<string, string> | undefined {
+  const k = s.settings.compactAt
+  if (!k) return env
+  return { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(k * 1000), ...env }
+}
+
 /** Options to (re)create the daemon session behind a pane. */
 export function createOptions(paneId: string, cols: number, rows: number): CreateSessionOptions {
   const s = get()
@@ -329,7 +340,7 @@ export function createOptions(paneId: string, cols: number, rows: number): Creat
       cols,
       rows,
       profileId: resume?.profileId || old.profileId,
-      env: resume?.env ?? profile?.env,
+      env: withCompact(resume?.env ?? profile?.env, s),
       launch: resume?.launch,
       restore: true,
       banner: t('restore.banner', { date: clock(old.lastOutputAt || Date.now()) }),
@@ -342,7 +353,7 @@ export function createOptions(paneId: string, cols: number, rows: number): Creat
     cols,
     rows,
     profileId: spec?.profileId || pane.profileId,
-    env: spec?.env,
+    env: withCompact(spec?.env, s),
     launch: spec?.launch,
     shell
   }
@@ -832,7 +843,7 @@ function limitWarnCheck(): void {
  * to a brief, the agent stops, and the new one starts in the same pane and
  * folder reading the brief. The old conversation stays in the vault.
  */
-export async function moveToAgent(paneId: string, profileId: string): Promise<string | null> {
+export async function moveToAgent(paneId: string, profileId: string, fresh = false): Promise<string | null> {
   const s = get()
   const pane = s.panes[paneId]
   const meta = paneMeta(paneId, s)
@@ -851,7 +862,9 @@ export async function moveToAgent(paneId: string, profileId: string): Promise<st
   setTimeout(() => replacing.delete(pane.sessionId), 15000)
   await uz.pty.kill(pane.sessionId).catch(() => undefined)
   await new Promise((r) => setTimeout(r, 400))
-  const prompt = `Another coding agent (${agentName(agent.kind)}) was working on a task in this folder and had to stop. Read ${file} first: it holds what was asked and what was done. Then look at the files as they are now (git status and git diff) and carry on from where it stopped, without redoing finished work.`
+  const prompt = fresh
+    ? `This continues an earlier conversation in this folder that had grown too long. Read ${file} first: it holds what was asked and what was done. Then look at the files as they are now (git status and git diff) and wait for the next request; do not redo finished work.`
+    : `Another coding agent (${agentName(agent.kind)}) was working on a task in this folder and had to stop. Read ${file} first: it holds what was asked and what was done. Then look at the files as they are now (git status and git diff) and carry on from where it stopped, without redoing finished work.`
   const spec: PaneSpec = { cwd, ...newAgentLaunch(to, 'new', prompt) }
   noPark.delete(paneId)
   set((st) => {
@@ -865,6 +878,25 @@ export async function moveToAgent(paneId: string, profileId: string): Promise<st
   })
   focusPane(paneId)
   return null
+}
+
+/**
+ * Starts the pane's conversation over, with the same account, from a short
+ * brief of what was asked and done: every step of a long conversation reads
+ * all of it again, a fresh one only the brief.
+ */
+export function freshStart(paneId: string): Promise<string | null> {
+  const s = get()
+  const agent = paneMeta(paneId, s)?.agent
+  const profile = agent && profileForHome(s.profiles, agent.kind, agent.home, s.home)
+  if (!profile) return Promise.resolve(t('switch.noAgent'))
+  return moveToAgent(paneId, profile.id, true)
+}
+
+/** Sends `/compact` to the pane's agent, which sums up its conversation so far. */
+export function compactPane(paneId: string): void {
+  const pane = get().panes[paneId]
+  if (pane) void uz.pty.input(pane.sessionId, '/compact\r')
 }
 
 /** Accounts of other agents a pane's conversation could be handed to. */

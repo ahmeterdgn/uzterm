@@ -333,6 +333,19 @@ function AgentsGroup() {
         <Toggle k="limitWait" label={t('set.limitWait')} hint={t('set.limitWaitHint')} />
         <Toggle k="limitWarn" label={t('set.limitWarn')} />
       </section>
+
+      <section className="set-card">
+        <h3>{t('set.contextCard')}</h3>
+        <Row label={t('set.compactAt')} hint={t('set.compactAtHint')}>
+          <div className="segmented small">
+            {[0, 150, 200, 300].map((k) => (
+              <button key={k} className={s.compactAt === k ? 'on' : ''} onClick={() => void updateSettings({ compactAt: k })}>
+                {k ? `${k}K` : t('set.compactAt.off')}
+              </button>
+            ))}
+          </div>
+        </Row>
+      </section>
     </>
   )
 }

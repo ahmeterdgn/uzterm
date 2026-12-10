@@ -39,12 +39,12 @@ import {
   type WaitingItem
 } from '../store/app'
 import { paneIds } from '../lib/layout'
-import { baseName, clock, duration, tildify } from '../lib/format'
+import { baseName, clock, duration, tildify, tokens } from '../lib/format'
 import { t, useLang, kbd } from '../lib/i18n'
 import { Logo, Wordmark } from './Logo'
 import { InlineEdit } from './InlineEdit'
 import { endPaneDrag, startPaneDrag, usePaneDrag, zoneIn } from '../lib/paneDrag'
-import { MiniLimits, paneStatus, StatusDot, statusText, Kbd } from './bits'
+import { contextLevel, CTX_SHOW, MiniLimits, paneStatus, StatusDot, statusText, Kbd } from './bits'
 
 type DragItem = { type: 'pane'; id: string } | { type: 'group'; key: string }
 /** `merge` starts a folder with the row under it; key `new` is the new-folder button, `root` the empty sidebar. */
@@ -91,6 +91,7 @@ function PaneRow({ paneId, active, group, depth, dnd }: { paneId: string; active
   const attention = useApp((s) => !!s.attention[paneId])
   const title = useApp((s) => paneTitle(paneId, s))
   const profile = useApp((s) => paneProfile(paneId, s))
+  const context = useApp((s) => s.spend[paneMeta(paneId, s)?.agent?.sessionId || '']?.context || 0)
   const status = paneStatus(meta, attention)
   const heavy = (meta?.cpu || 0) > 120
   const [editing, setEditing] = useState(false)
@@ -127,6 +128,11 @@ function PaneRow({ paneId, active, group, depth, dnd }: { paneId: string; active
         </span>
       )}
       {heavy && <span className="side-row-cpu">{Math.round(meta!.cpu)}%</span>}
+      {context >= CTX_SHOW && !editing && (
+        <span className={`side-row-ctx ${contextLevel(context)}`} title={t('ctx.hint', { n: tokens(context) })}>
+          {tokens(context)}
+        </span>
+      )}
       <button
         className="side-row-x icon-btn"
         onClick={(e) => {

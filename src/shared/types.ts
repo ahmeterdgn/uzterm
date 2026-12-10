@@ -346,6 +346,12 @@ export interface Settings {
   limitWait: boolean
   /** Warn when an account will run out before its limit resets, at the pace used so far. */
   limitWarn: boolean
+  /**
+   * Claude Code sums up a conversation once its context reaches this many
+   * thousand tokens (CLAUDE_CODE_AUTO_COMPACT_WINDOW); 0 leaves it to Claude.
+   * Every step reads the whole context again, so a smaller one costs less.
+   */
+  compactAt: number
   /** Programs may show notifications with OSC 9, 777 or 99 (`printf '\e]9;done\a'`). */
   programNotify: boolean
   /** Push notifications to a phone through ntfy (ntfy.sh or your own server). */
@@ -418,6 +424,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSwitchContinue: true,
   limitWait: true,
   limitWarn: true,
+  compactAt: 200,
   programNotify: true,
   ntfyOn: false,
   ntfyServer: 'https://ntfy.sh',

@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Cpu, Feather, FolderOpen, GitBranch, Hash, Hourglass } from 'lucide-react'
+import { Cpu, Feather, FolderOpen, GitBranch, Hash, Hourglass, Minimize2, Sparkles } from 'lucide-react'
 import { uz } from '../api'
-import { activePaneId, openOverlay, paneMeta, paneProfile, setView, useApp } from '../store/app'
+import { activePaneId, compactPane, freshStart, openOverlay, paneMeta, paneProfile, setView, useApp } from '../store/app'
 import { useGitInfo } from '../lib/git'
 import { bytesKiB, clock, tildify, tokens } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
-import { AccountChip, paneStatus, spendDetails, spendLabel, StatusDot, statusText, windowLabel } from './bits'
+import { AccountChip, contextLevel, paneStatus, spendDetails, spendLabel, StatusDot, statusText, windowLabel } from './bits'
 import { agentShort } from '@shared/agents'
 
 export function StatusBar() {
@@ -89,8 +89,41 @@ export function StatusBar() {
           <span className="sb-spend" title={spendDetails(spend)}>
             {t('spend.status')}: {spendLabel(spend)}
             {spend.cost !== undefined && ` · ${tokens(spend.tokens)}`}
-            {spend.context ? ` · ctx ${tokens(spend.context)}` : ''}
+            {spend.context ? (
+              <>
+                {' · '}
+                <span className={`sb-ctx ${contextLevel(spend.context)}`} title={t('ctx.hint', { n: tokens(spend.context) })}>
+                  ctx {tokens(spend.context)}
+                </span>
+              </>
+            ) : (
+              ''
+            )}
           </span>
+        )}
+        {!!spend?.context && !!contextLevel(spend.context) && status !== 'busy' && (meta?.agent?.kind === 'claude' || meta?.agent?.kind === 'codex') && (
+          <>
+            <button className="sb-link warn" title={t('ctx.compactHint')} onClick={() => compactPane(paneId)}>
+              <Minimize2 size={12} />
+              {t('ctx.compact')}
+            </button>
+            <button
+              className="sb-link warn"
+              title={t('ctx.freshHint')}
+              onClick={() =>
+                openOverlay({
+                  type: 'confirm',
+                  title: t('ctx.fresh'),
+                  body: t('ctx.freshHint'),
+                  yes: t('ctx.fresh'),
+                  onYes: () => void freshStart(paneId).then((err) => err && note(err))
+                })
+              }
+            >
+              <Sparkles size={12} />
+              {t('ctx.fresh')}
+            </button>
+          </>
         )}
         {usage?.state === 'ok' && usage.windows.length > 0 && (
           <button className="sb-link" onClick={() => setView('usage')}>
