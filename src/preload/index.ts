@@ -109,6 +109,7 @@ const api = {
     activate: () => invoke('app:activate'),
     clipboardImageOnly: () => invoke('app:clipboardImageOnly'),
     clipboardImageFile: () => invoke('app:clipboardImageFile'),
+    keepDrop: (o: { path?: string; name?: string; data?: ArrayBuffer }) => invoke('app:keepDrop', o),
     copy: (text: string) => invoke('app:copy', text),
     tools: () => invoke('app:tools'),
     quitStop: () => invoke('app:quitStop'),

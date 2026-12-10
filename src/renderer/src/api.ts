@@ -150,6 +150,8 @@ export interface Uz {
     clipboardImageOnly(): Promise<boolean>
     /** Saves the clipboard image as a PNG and returns its path, or null when there is none. */
     clipboardImageFile(): Promise<string | null>
+    /** Copies a dropped file that will not last (a screenshot's thumbnail) to one that does; its path, or null. */
+    keepDrop(o: { path?: string; name?: string; data?: ArrayBuffer }): Promise<string | null>
     copy(text: string): Promise<void>
     tools(): Promise<{ claude: boolean; codex: boolean }>
     quitStop(): Promise<void>

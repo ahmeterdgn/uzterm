@@ -1,7 +1,7 @@
 {
   "name": "uzterm",
   "productName": "UzTerm",
-  "version": "1.6.5",
+  "version": "1.6.6",
   "description": "A terminal that never loses your sessions. Multi-account Claude Code & Codex, live usage limits, session vault.",
   "main": "./out/main/index.js",
   "author": "Uzmoon <hello@uzmoon.com>",

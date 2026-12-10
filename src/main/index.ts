@@ -344,6 +344,21 @@ ipcMain.on('win:titleDoubleClick', (e) => {
   }, 160)
 })
 
+// Where pasted and dropped images are kept: only as long as the prompt that
+// uses them, so files older than three days go when a new one is made.
+async function pasteFile(ext: string): Promise<string> {
+  const dir = join(tmpdir(), 'uzterm-paste')
+  await fs.promises.mkdir(dir, { recursive: true })
+  const old = Date.now() - 3 * 86400_000
+  for (const f of await fs.promises.readdir(dir).catch(() => [] as string[])) {
+    const p = join(dir, f)
+    const st = await fs.promises.stat(p).catch(() => null)
+    if (st && st.mtimeMs < old) await fs.promises.rm(p, { force: true }).catch(() => {})
+  }
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
+  return join(dir, `image-${stamp}-${Math.random().toString(36).slice(2, 6)}${ext}`)
+}
+
 function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => R | Promise<R>): void {
   ipcMain.handle(channel, (_e, ...args) => fn(...(args as A)))
 }
@@ -676,19 +691,24 @@ function registerIpc(): void {
       png = null
     }
     if (!png) return null
-    const dir = join(tmpdir(), 'uzterm-paste')
-    await fs.promises.mkdir(dir, { recursive: true })
-    // Pasted images only need to live as long as the prompt that uses them.
-    const old = Date.now() - 3 * 86400_000
-    for (const f of await fs.promises.readdir(dir).catch(() => [] as string[])) {
-      const p = join(dir, f)
-      const st = await fs.promises.stat(p).catch(() => null)
-      if (st && st.mtimeMs < old) await fs.promises.rm(p, { force: true }).catch(() => {})
-    }
-    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
-    const file = join(dir, `image-${stamp}-${Math.random().toString(36).slice(2, 6)}.png`)
+    const file = await pasteFile('.png')
     await fs.promises.writeFile(file, png)
     return file
+  })
+  // A screenshot dragged from its thumbnail comes as a promise or from a folder
+  // macOS empties once the drag is over, so a pasted path would point at nothing
+  // by the time the agent reads it. Keep a copy that lasts.
+  handle('app:keepDrop', async (o: { path?: string; name?: string; data?: ArrayBuffer }) => {
+    const ext = extname(o.name || o.path || '').toLowerCase()
+    const file = await pasteFile(/^\.[a-z0-9]{1,8}$/.test(ext) ? ext : '')
+    try {
+      if (o.data?.byteLength) await fs.promises.writeFile(file, Buffer.from(o.data))
+      else if (o.path) await fs.promises.copyFile(o.path, file)
+      else return null
+      return file
+    } catch {
+      return o.path && fs.existsSync(o.path) ? o.path : null
+    }
   })
   handle('app:copy', (text: string) => clipboard.writeText(text))
   handle('app:tools', async () => ({ claude: await commandExists('claude'), codex: await commandExists('codex') }))

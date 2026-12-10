@@ -340,18 +340,24 @@ export function TerminalPane({ paneId, visible, active }: Props) {
   // attachments (bracketed paste) rather than typed text.
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault()
-    const paths = [...e.dataTransfer.files].map((f) => uz.app.pathForFile(f)).filter(Boolean)
-    const h = handle.current
-    if (!paths.length || !h || !sessionId) return
-    focusPane(paneId)
-    h.term.paste(paths.map((p) => escapePath(p)).join(' ') + ' ')
-    h.term.focus()
     // Dropping does not bring the window forward: without this, typing goes on in
-    // the app the file came from. Once more a moment later, as Finder may take
-    // itself forward again while it finishes the drag.
-    const activate = () => void uz.app.activate().then(() => h.term.focus())
+    // the app the file came from. Again a moment later, as Finder or the
+    // screenshot thumbnail may take itself forward while it finishes the drag.
+    // Also when nothing usable came, so the keyboard is never left behind.
+    const activate = () => void uz.app.activate().then(() => handle.current?.term.focus())
     activate()
     setTimeout(activate, 250)
+    setTimeout(activate, 800)
+    const h = handle.current
+    if (!h || !sessionId) return
+    focusPane(paneId)
+    h.term.focus()
+    // The drop's data is gone once this handler returns; the File objects stay.
+    const files = [...e.dataTransfer.files]
+    const uris = files.length ? [] : fileUris(e.dataTransfer.getData('text/uri-list'))
+    void droppedPaths(files, uris).then((paths) => {
+      if (paths.length) h.term.paste(paths.map((p) => escapePath(p)).join(' ') + ' ')
+    })
   }
 
   return (
@@ -362,7 +368,7 @@ export function TerminalPane({ paneId, visible, active }: Props) {
       }}
       onDragOver={(e) => {
         e.preventDefault()
-        e.dataTransfer.dropEffect = 'copy'
+        e.dataTransfer.dropEffect = dropEffectFor(e.dataTransfer.effectAllowed)
       }}
       onDrop={onDrop}
     >
@@ -374,4 +380,44 @@ export function TerminalPane({ paneId, visible, active }: Props) {
       )}
     </div>
   )
+}
+
+// The effect must be one the source allows, or the drop is refused and never
+// arrives. The screenshot thumbnail does not offer copy.
+function dropEffectFor(allowed: DataTransfer['effectAllowed']): DataTransfer['dropEffect'] {
+  if (allowed === 'all' || allowed === 'uninitialized' || allowed.toLowerCase().includes('copy')) return 'copy'
+  if (allowed.toLowerCase().includes('link')) return 'link'
+  if (allowed.toLowerCase().includes('move')) return 'move'
+  return 'copy'
+}
+
+// Files in these places disappear right after the drag: the screenshot
+// thumbnail hands over its picture from a folder macOS empties when it is done.
+const fleeting = (p: string): boolean => /\/TemporaryItems\/|\/NSIRD_/.test(p)
+
+function fileUris(list: string): string[] {
+  return list
+    .split(/\r?\n/)
+    .filter((u) => u.startsWith('file://'))
+    .map((u) => {
+      try {
+        return decodeURIComponent(new URL(u).pathname)
+      } catch {
+        return ''
+      }
+    })
+    .filter(Boolean)
+}
+
+async function droppedPaths(files: File[], uris: string[]): Promise<string[]> {
+  const kept = await Promise.all([
+    ...files.map(async (f) => {
+      const path = uz.app.pathForFile(f)
+      if (path && !fleeting(path)) return path
+      const data = await f.arrayBuffer().catch(() => undefined)
+      return uz.app.keepDrop({ path: path || undefined, name: f.name, data })
+    }),
+    ...uris.map((p) => (fleeting(p) ? uz.app.keepDrop({ path: p }) : p))
+  ])
+  return kept.filter((p): p is string => !!p)
 }
