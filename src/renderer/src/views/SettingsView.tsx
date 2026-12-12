@@ -332,6 +332,28 @@ function AgentsGroup() {
         )}
         <Toggle k="limitWait" label={t('set.limitWait')} hint={t('set.limitWaitHint')} />
         <Toggle k="limitWarn" label={t('set.limitWarn')} />
+        {s.limitWarn && (
+          <>
+            <Row label={t('set.limitWarnAt')} hint={t('set.limitWarnAtHint')}>
+              <div className="segmented small">
+                {[50, 70, 80, 90, 95].map((k) => (
+                  <button key={k} className={s.limitWarnAt === k ? 'on' : ''} onClick={() => void updateSettings({ limitWarnAt: k })}>
+                    {t('pct', { n: k })}
+                  </button>
+                ))}
+              </div>
+            </Row>
+            <Row label={t('set.limitWarnTimes')} hint={t('set.limitWarnTimesHint')}>
+              <div className="segmented small">
+                {[1, 2, 3].map((k) => (
+                  <button key={k} className={s.limitWarnTimes === k ? 'on' : ''} onClick={() => void updateSettings({ limitWarnTimes: k })}>
+                    {t('set.limitWarnTimes.n', { n: k })}
+                  </button>
+                ))}
+              </div>
+            </Row>
+          </>
+        )}
       </section>
 
       <section className="set-card">

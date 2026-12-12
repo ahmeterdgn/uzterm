@@ -346,6 +346,10 @@ export interface Settings {
   limitWait: boolean
   /** Warn when an account will run out before its limit resets, at the pace used so far. */
   limitWarn: boolean
+  /** Warn only once a window is at least this full (percent). */
+  limitWarnAt: number
+  /** How many times to warn about the same window before it resets. */
+  limitWarnTimes: number
   /**
    * Claude Code sums up a conversation once its context reaches this many
    * thousand tokens (CLAUDE_CODE_AUTO_COMPACT_WINDOW); 0 leaves it to Claude.
@@ -424,6 +428,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSwitchContinue: true,
   limitWait: true,
   limitWarn: true,
+  limitWarnAt: 80,
+  limitWarnTimes: 1,
   compactAt: 200,
   programNotify: true,
   ntfyOn: false,

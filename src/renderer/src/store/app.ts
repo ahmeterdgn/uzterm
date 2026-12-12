@@ -805,31 +805,68 @@ useApp.subscribe((s, prev) => {
 })
 setInterval(limitCheck, 30_000)
 
-/** Warnings already given, by account, window and reset time. */
-const warned = new Set<string>()
+/**
+ * Warnings already given per account and window: when that window resets,
+ * how many times it was told and at what usage. Kept across reloads, and the
+ * reset time is matched loosely because the services report it a little
+ * differently on every query.
+ */
+interface Warned {
+  reset: number
+  n: number
+  pct: number
+}
+const WARNED_KEY = 'uz.limitWarned'
+function loadWarned(): Record<string, Warned> {
+  try {
+    return JSON.parse(localStorage.getItem(WARNED_KEY) || '{}') as Record<string, Warned>
+  } catch {
+    return {}
+  }
+}
+const warned: Record<string, Warned> = loadWarned()
 
-/** Tells once per window when an account will run out before its limit resets. */
+/** Tells, up to the chosen number of times per window, when an account will run out before its limit resets. */
 function limitWarnCheck(): void {
   const s = get()
   if (!s.settings.limitWarn) return
+  const at = s.settings.limitWarnAt ?? 80
+  const times = Math.max(1, s.settings.limitWarnTimes ?? 1)
   const now = Date.now()
+  let changed = false
+  for (const [k, v] of Object.entries(warned)) {
+    if (v.reset < now - 3600_000) {
+      delete warned[k]
+      changed = true
+    }
+  }
   for (const p of s.profiles) {
     if (p.hidden || (p.kind !== 'claude' && p.kind !== 'codex')) continue
     const u = s.usage.find((x) => x.profileId === p.id)
     if (u?.state !== 'ok') continue
     for (const w of u.windows) {
-      if ((w.key !== 'session' && w.key !== 'weekly') || w.percent >= 100) continue
+      if ((w.key !== 'session' && w.key !== 'weekly') || w.percent >= 100 || w.percent < at) continue
       const f = forecast(w, now)
       if (!f || f.fillAt - now > (w.key === 'session' ? 45 * 60_000 : 24 * 3600_000)) continue
-      const key = `${p.id}:${w.key}:${w.resetsAt}`
-      if (warned.has(key)) continue
-      warned.add(key)
+      const key = `${p.id}:${w.key}`
+      let rec: Warned | undefined = warned[key]
+      if (rec && Math.abs(rec.reset - f.resetAt) > 30 * 60_000) rec = undefined
+      if (rec && (rec.n >= times || w.percent < rec.pct + 5)) continue
+      warned[key] = { reset: f.resetAt, n: (rec?.n ?? 0) + 1, pct: w.percent }
+      changed = true
       tell({
         title: t('limit.warnTitle', { name: p.name }),
         body: t('limit.warnBody', { window: t(w.key === 'session' ? 'usage.session' : 'usage.weekly'), pct: Math.round(w.percent), fill: clock(f.fillAt), reset: clock(f.resetAt) }),
         desktop: true,
         tag: 'hourglass'
       })
+    }
+  }
+  if (changed) {
+    try {
+      localStorage.setItem(WARNED_KEY, JSON.stringify(warned))
+    } catch {
+      /* not kept */
     }
   }
 }
