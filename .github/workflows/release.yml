@@ -37,6 +37,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # node-pty has no Linux prebuild, so npm ci compiled it against this runner's glibc (2.42 on ubuntu-latest), which most
+      # distributions do not have yet: the background service then fails to load it and never starts. Compile it again on
+      # Debian 11 (glibc 2.31) so it loads on Ubuntu 22.04, Debian 11 and newer, and refuse a build that needs more.
+      - if: runner.os == 'Linux'
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w/node_modules/node-pty node:22-bullseye npx --yes node-gyp rebuild
+          need=$(strings -a node_modules/node-pty/build/Release/pty.node | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "pty.node needs $need"
+          [ "$(printf '%s\nGLIBC_2.31\n' "$need" | sort -V | tail -1)" = "GLIBC_2.31" ]
       - run: npm run typecheck
       # The tests use POSIX paths and shells; Windows is covered by the typecheck and the build.
       - if: matrix.test

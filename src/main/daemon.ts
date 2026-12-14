@@ -40,14 +40,22 @@ export class DaemonClient extends EventEmitter {
 
   private spawnDaemon(): void {
     fs.mkdirSync(paths.home, { recursive: true, mode: 0o700 })
+    // Its own output goes to its log: a crash before it starts logging (a native module that does not load) is then on record.
+    let out: number | 'ignore' = 'ignore'
+    try {
+      out = fs.openSync(paths.daemonLog, 'a', 0o600)
+    } catch {
+      /* no log then */
+    }
     const child = spawn(process.execPath, [this.daemonScript()], {
       detached: true,
-      stdio: 'ignore',
+      stdio: ['ignore', out, out],
       windowsHide: true,
       cwd: paths.home,
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', UZTERM_VERSION: this.version }
     })
     child.unref()
+    if (typeof out === 'number') fs.closeSync(out)
   }
 
   connect(): Promise<void> {
@@ -74,7 +82,7 @@ export class DaemonClient extends EventEmitter {
         await sleep(Math.min(100 + attempt * 50, 500))
       }
     }
-    throw new Error('UzTerm background service did not start')
+    throw new Error(`UzTerm background service did not start (details in ${paths.daemonLog})`)
   }
 
   private connectOnce(): Promise<void> {
