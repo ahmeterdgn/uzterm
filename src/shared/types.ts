@@ -386,6 +386,10 @@ export interface Settings {
   autoUpdate: boolean
   sidebarWidth: number
   sidebarHidden: boolean
+  /** Show a tab bar above the terminals; without it the sidebar lists them (it shows anyway while the sidebar is hidden). */
+  showTabs: boolean
+  /** Show every figure in the status bar, the session rows and the limits; off shows what needs a look. */
+  detailed: boolean
   shell: string
   devFolders: string[]
   onboarded: boolean
@@ -448,6 +452,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoUpdate: true,
   sidebarWidth: 260,
   sidebarHidden: false,
+  showTabs: false,
+  detailed: false,
   shell: '',
   devFolders: [],
   onboarded: false

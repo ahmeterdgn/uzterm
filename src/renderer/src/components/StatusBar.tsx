@@ -18,6 +18,8 @@ export function StatusBar() {
   const home = useApp((s) => s.home)
   const spend = useApp((s) => (paneId ? s.spend[paneMeta(paneId, s)?.agent?.sessionId || ''] : undefined))
   const parked = useApp((s) => (paneId ? s.parked[paneId] : undefined))
+  const detailed = useApp((s) => s.settings.detailed)
+  const warnAt = useApp((s) => s.settings.limitWarnAt ?? 80)
   const [flash, setFlash] = useState<string | null>(null)
   const cwd = meta?.agent?.cwd || meta?.cwd || ''
   const repo = useGitInfo(meta?.alive && cwd ? cwd : undefined)
@@ -26,6 +28,10 @@ export function StatusBar() {
   const status = paneStatus(meta, attention)
   const heavy = (meta?.cpu || 0) > 120
   const sid = meta?.agent?.sessionId
+  const limits = usage?.state === 'ok' ? usage.windows.filter((w) => (w.key === 'session' || w.key === 'weekly') && (detailed || w.percent >= warnAt)) : []
+  const ctxHot = !!spend?.context && !!contextLevel(spend.context)
+  // Plain view: who is working and how it is doing in one item; the figures are on hover.
+  const hover = [spend && spend.replies > 0 ? `${t('spend.status')}: ${spendDetails(spend)}` : '', meta && meta.rss > 0 ? `CPU ${Math.round(meta.cpu)}% · ${bytesKiB(meta.rss)}` : '', sid || ''].filter(Boolean).join('\n')
 
   const note = (s: string) => {
     setFlash(s)
@@ -35,12 +41,12 @@ export function StatusBar() {
   return (
     <footer className="statusbar">
       <div className="sb-left">
-        {profile && profile.kind !== 'shell' && <AccountChip profile={profile} small />}
-        <span className="sb-status">
+        {detailed && profile && profile.kind !== 'shell' && <AccountChip profile={profile} small />}
+        <span className="sb-status" title={detailed ? undefined : hover}>
           <StatusDot status={status} size={7} />
-          {meta?.agent ? `${agentShort(meta.agent.kind)} · ${statusText(status, meta)}` : statusText(status, meta)}
+          {meta?.agent ? `${!detailed && profile && profile.kind !== 'shell' ? profile.name : agentShort(meta.agent.kind)} · ${statusText(status, meta)}` : statusText(status, meta)}
         </span>
-        {meta?.restored && <span className="sb-tag">{t('pane.restored')}</span>}
+        {detailed && meta?.restored && <span className="sb-tag">{t('pane.restored')}</span>}
         {parked && (
           <button className="sb-link warn" title={t('limit.parkedHint')} onClick={() => openOverlay({ type: 'switchAccount', paneId, mode: 'agent' })}>
             <Hourglass size={12} />
@@ -50,12 +56,12 @@ export function StatusBar() {
       </div>
       <div className="sb-mid">
         {cwd && (
-          <button className="sb-link" title={t('status.reveal')} onClick={() => void uz.app.openPath(cwd)}>
+          <button className="sb-link" title={detailed || !repo ? t('status.reveal') : `${t('status.reveal')}\n${repo.branch}`} onClick={() => void uz.app.openPath(cwd)}>
             <FolderOpen size={12} />
             {tildify(cwd, home)}
           </button>
         )}
-        {repo && (
+        {repo && (detailed || repo.worktree) && (
           <button
             className={`sb-link${repo.worktree ? ' sb-branch' : ''}`}
             title={`${repo.worktree ? t('git.branchHint', { branch: repo.branch, base: repo.worktree.base }) : t('git.changes')} ⇧⌘E`}
@@ -68,7 +74,7 @@ export function StatusBar() {
       </div>
       <div className="sb-right">
         {flash && <span className="sb-flash">{flash}</span>}
-        {meta && meta.rss > 0 && (
+        {meta && meta.rss > 0 && detailed && (
           <span className={`sb-res${heavy ? ' heavy' : ''}`} title={heavy ? t('status.heavy') : undefined}>
             <Cpu size={12} />
             {Math.round(meta.cpu)}% · {bytesKiB(meta.rss)}
@@ -77,15 +83,21 @@ export function StatusBar() {
         {heavy && meta && (
           <button
             className="sb-link warn"
+            title={detailed ? undefined : `${t('status.heavy')}\nCPU ${Math.round(meta.cpu)}% · ${bytesKiB(meta.rss)}`}
             onClick={() => {
               void uz.pty.signal(meta.id, 'renice').then(() => note(t('status.relaxed')))
             }}
           >
-            <Feather size={12} />
-            {t('status.relax')}
+            {detailed ? <Feather size={12} /> : <Cpu size={12} />}
+            {detailed ? t('status.relax') : `${Math.round(meta.cpu)}% · ${t('status.relax')}`}
           </button>
         )}
-        {spend && spend.replies > 0 && (
+        {!detailed && ctxHot && (
+          <span className={`sb-ctx ${contextLevel(spend!.context!)}`} title={`${t('ctx.hint', { n: tokens(spend!.context!) })}\n${spendDetails(spend!)}`}>
+            ctx {tokens(spend!.context!)}
+          </span>
+        )}
+        {detailed && spend && spend.replies > 0 && (
           <span className="sb-spend" title={spendDetails(spend)}>
             {t('spend.status')}: {spendLabel(spend)}
             {spend.cost !== undefined && ` · ${tokens(spend.tokens)}`}
@@ -101,7 +113,7 @@ export function StatusBar() {
             )}
           </span>
         )}
-        {!!spend?.context && !!contextLevel(spend.context) && status !== 'busy' && (meta?.agent?.kind === 'claude' || meta?.agent?.kind === 'codex') && (
+        {ctxHot && status !== 'busy' && (meta?.agent?.kind === 'claude' || meta?.agent?.kind === 'codex') && (
           <>
             <button className="sb-link warn" title={t('ctx.compactHint')} onClick={() => compactPane(paneId)}>
               <Minimize2 size={12} />
@@ -125,15 +137,13 @@ export function StatusBar() {
             </button>
           </>
         )}
-        {usage?.state === 'ok' && usage.windows.length > 0 && (
-          <button className="sb-link" onClick={() => setView('usage')}>
-            {usage.windows
-              .filter((w) => w.key === 'session' || w.key === 'weekly')
-              .map((w) => `${windowLabel(w)} ${Math.round(w.percent)}%`)
+        {limits.length > 0 && (
+          <button className={`sb-link${detailed ? '' : ' warn'}`} onClick={() => setView('usage')}>
+            {limits.map((w) => `${windowLabel(w)} ${Math.round(w.percent)}%`)
               .join(' · ')}
           </button>
         )}
-        {sid && (
+        {detailed && sid && (
           <button
             className="sb-link mono"
             title={t('status.copyId')}

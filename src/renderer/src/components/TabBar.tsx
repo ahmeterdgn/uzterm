@@ -190,6 +190,12 @@ export function TabBar() {
   const sidebarHidden = useApp((s) => s.settings.sidebarHidden)
   const platform = useApp((s) => s.platform)
   const view = useApp((s) => s.view)
+  // Without tabs the sidebar lists the sessions; the title bar names the open one.
+  const plain = useApp((s) => !s.settings.showTabs && !s.settings.sidebarHidden)
+  const current = useApp((s) => {
+    const tab = s.tabs.find((x) => x.id === s.activeTab)
+    return tab ? tab.label || paneTitle(tab.activePane, s) : ''
+  })
   const [dropNew, setDropNew] = useState(false)
   const strip = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState({ left: false, right: false })
@@ -221,8 +227,10 @@ export function TabBar() {
       <button className="icon-btn no-drag sidebar-toggle" title={kbd('⌘B')} onClick={() => void updateSettings({ sidebarHidden: !sidebarHidden })}>
         <PanelLeft size={15} />
       </button>
+      {plain && <div className="tabs titlebar-title"><span>{view === 'terminal' ? current : ''}</span></div>}
       <div
         ref={strip}
+        hidden={plain}
         className={`tabs${dropNew ? ' drop-new' : ''}${more.left ? ' more-left' : ''}${more.right ? ' more-right' : ''}`}
         onWheel={(e) => {
           // A mouse wheel scrolls the tabs sideways when they don't all fit.
@@ -267,10 +275,12 @@ export function TabBar() {
           <Search size={15} />
         </button>
         <LayoutPicker />
-        <button className="btn ghost small" onClick={() => openOverlay({ type: 'newAgent' })}>
-          <Plus size={13} />
-          {t('sidebar.newAgent')}
-        </button>
+        {!plain && (
+          <button className="btn ghost small" onClick={() => openOverlay({ type: 'newAgent' })}>
+            <Plus size={13} />
+            {t('sidebar.newAgent')}
+          </button>
+        )}
       </div>
     </header>
   )

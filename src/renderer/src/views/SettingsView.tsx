@@ -261,6 +261,8 @@ function GeneralGroup() {
           </div>
         </Row>
         <Toggle k="confirmClose" label={t('set.confirmClose')} />
+        <Toggle k="showTabs" label={t('set.showTabs')} hint={t('set.showTabsHint')} />
+        <Toggle k="detailed" label={t('set.detailed')} hint={t('set.detailedHint')} />
       </section>
 
       <section className="set-card">

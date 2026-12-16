@@ -792,6 +792,23 @@ body.side-dragging .side-row:hover .side-row-ctx {
 .tabs::-webkit-scrollbar {
   display: none;
 }
+.tabs[hidden] {
+  display: none;
+}
+/* Without tabs: the open session's name, centred like a window title. */
+.titlebar-title {
+  justify-content: center;
+  overflow: hidden;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.titlebar-title span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .tab {
   -webkit-app-region: no-drag;
   position: relative;

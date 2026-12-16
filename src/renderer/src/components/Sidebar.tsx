@@ -35,6 +35,7 @@ import {
   toggleCollapsed,
   useApp,
   waitingItems,
+  type AppState,
   type View,
   type WaitingItem
 } from '../store/app'
@@ -86,6 +87,26 @@ const frac = (el: Element, y: number): number => {
   return (y - r.top) / r.height
 }
 
+/** The account most open sessions run on: in the plain view only the others are named. */
+let mainCache: { panes: unknown; metas: unknown; profiles: unknown; id: string | undefined } | undefined
+function mainProfile(s: AppState): string | undefined {
+  if (mainCache && mainCache.panes === s.panes && mainCache.metas === s.metas && mainCache.profiles === s.profiles) return mainCache.id
+  const n = new Map<string, number>()
+  for (const id of Object.keys(s.panes)) {
+    const p = paneProfile(id, s)
+    if (p && p.kind !== 'shell') n.set(p.id, (n.get(p.id) || 0) + 1)
+  }
+  let best: string | undefined
+  for (const [id, c] of n) if (!best || c > n.get(best)!) best = id
+  mainCache = { panes: s.panes, metas: s.metas, profiles: s.profiles, id: best }
+  return best
+}
+
+/** Whether a session row names its account. */
+function useShowAccount(profileId: string | undefined): boolean {
+  return useApp((s) => s.settings.detailed || !profileId || profileId !== mainProfile(s))
+}
+
 function PaneRow({ paneId, active, group, depth, dnd }: { paneId: string; active: boolean; group: Group; depth: number; dnd: DnD }) {
   const meta = useApp((s) => paneMeta(paneId, s))
   const attention = useApp((s) => !!s.attention[paneId])
@@ -93,6 +114,8 @@ function PaneRow({ paneId, active, group, depth, dnd }: { paneId: string; active
   const profile = useApp((s) => paneProfile(paneId, s))
   const context = useApp((s) => s.spend[paneMeta(paneId, s)?.agent?.sessionId || '']?.context || 0)
   const status = paneStatus(meta, attention)
+  const detailed = useApp((s) => s.settings.detailed)
+  const showAccount = useShowAccount(profile?.id)
   const heavy = (meta?.cpu || 0) > 120
   const [editing, setEditing] = useState(false)
   const key = `p:${paneId}`
@@ -106,7 +129,7 @@ function PaneRow({ paneId, active, group, depth, dnd }: { paneId: string; active
       onPointerDown={(e) => !editing && dnd.begin(e, { type: 'pane', id: paneId }, title)}
       onClick={() => focusPane(paneId)}
       onDoubleClick={() => setEditing(true)}
-      title={`${title}\n${statusText(status, meta)}${meta?.agent?.sessionId ? `\n${meta.agent.sessionId}` : ''}\n${t('sidebar.rowHint')}`}
+      title={`${title}\n${statusText(status, meta)}${profile && profile.kind !== 'shell' ? ` · ${profile.name}` : ''}${context ? ` · ctx ${tokens(context)}` : ''}${meta?.agent?.sessionId ? `\n${meta.agent.sessionId}` : ''}\n${t('sidebar.rowHint')}`}
     >
       <StatusDot status={status} />
       {editing ? (
@@ -122,13 +145,13 @@ function PaneRow({ paneId, active, group, depth, dnd }: { paneId: string; active
         <span className="side-row-title">{title}</span>
       )}
       {dnd.drop?.key === key && dnd.drop.pos === 'merge' && <span className="side-row-merge">{t('sidebar.drop.merge')}</span>}
-      {profile && profile.kind !== 'shell' && !editing && (
+      {profile && profile.kind !== 'shell' && !editing && showAccount && (
         <span className="side-row-acc" style={{ color: profile.color }}>
           {profile.name}
         </span>
       )}
-      {heavy && <span className="side-row-cpu">{Math.round(meta!.cpu)}%</span>}
-      {context >= CTX_SHOW && !editing && (
+      {heavy && detailed && <span className="side-row-cpu">{Math.round(meta!.cpu)}%</span>}
+      {(detailed ? context >= CTX_SHOW : !!contextLevel(context)) && !editing && (
         <span className={`side-row-ctx ${contextLevel(context)}`} title={t('ctx.hint', { n: tokens(context) })}>
           {tokens(context)}
         </span>
@@ -194,11 +217,12 @@ function WaitingBox() {
 
 function SavedRow({ p, folderId, depth }: { p: SavedPane; folderId: string; depth: number }) {
   const profile = useApp((s) => (p.profileId ? s.profiles.find((x) => x.id === p.profileId) : undefined))
+  const showAccount = useShowAccount(profile?.id)
   return (
     <div className="side-row saved" style={{ '--depth': depth } as React.CSSProperties} title={`${p.title}\n${t('folder.closed')}`} onClick={() => startSaved(folderId, p.id)}>
       <StatusDot status="off" />
       <span className="side-row-title">{p.title}</span>
-      {profile && profile.kind !== 'shell' && (
+      {profile && profile.kind !== 'shell' && showAccount && (
         <span className="side-row-acc" style={{ color: profile.color }}>
           {profile.name}
         </span>
@@ -656,7 +680,15 @@ export function Sidebar() {
   const dnd: DnD = { dragging, drop, begin }
 
   const live = Object.values(metas).filter((m) => m.alive).length
-  const limitProfiles = profiles.filter((p) => !p.hidden && (p.kind === 'claude' || p.kind === 'codex'))
+  const detailed = useApp((s) => s.settings.detailed)
+  // Plain view: only accounts in use (or whose sign-in ran out), not the empty or API-key ones.
+  const limitProfiles = profiles.filter((p) => {
+    if (p.hidden || (p.kind !== 'claude' && p.kind !== 'codex')) return false
+    if (detailed) return true
+    const u = usage.find((x) => x.profileId === p.id)
+    if (u?.state === 'expired') return true
+    return u?.state === 'ok' && u.windows.some((w) => (w.key === 'session' || w.key === 'weekly') && w.percent > 0)
+  })
 
   const nav: { view: View; icon: React.ReactNode; label: string }[] = [
     { view: 'vault', icon: <Archive size={15} />, label: t('nav.vault') },
