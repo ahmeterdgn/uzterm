@@ -471,9 +471,6 @@ body.side-dragging .side-row:hover .side-row-ctx {
   font-size: 12px;
   border-radius: 7px;
 }
-.side-group-head:hover .side-group-actions {
-  opacity: 1;
-}
 .side-group-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -481,15 +478,25 @@ body.side-dragging .side-row:hover .side-row-ctx {
   flex: 1;
 }
 .side-group-count {
+  flex: none;
+  min-width: 18px;
+  padding-right: 2px;
+  text-align: right;
   font-size: 10.5px;
   color: var(--faint);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
+/* The buttons take the count's place on hover, so the counts line up whatever buttons a group has. */
 .side-group-actions {
-  display: flex;
+  display: none;
   gap: 2px;
-  opacity: 0;
-  transition: opacity 0.12s;
+}
+.side-group-head:hover .side-group-actions {
+  display: flex;
+}
+.side-group-head:hover .side-group-count {
+  display: none;
 }
 .side-row {
   display: flex;
@@ -1260,6 +1267,10 @@ body.side-dragging .side-row:hover .side-row-ctx {
 }
 .dot-idle {
   background: var(--ok);
+}
+/* Plain view: a session that is just ready stays quiet, so working, waiting and finished ones stand out. */
+.app.plain .dot-idle {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
 }
 /* Animated through transform and opacity only, which the GPU does alone:
    an animated box-shadow repaints the sidebar on every frame. */

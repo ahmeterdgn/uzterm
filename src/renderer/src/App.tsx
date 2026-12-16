@@ -202,6 +202,7 @@ export function App() {
   const bootError = useApp((s) => s.bootError)
   const view = useApp((s) => s.view)
   const sidebarHidden = useApp((s) => s.settings.sidebarHidden)
+  const detailed = useApp((s) => s.settings.detailed)
   const sidebarWidth = useApp((s) => s.settings.sidebarWidth)
   const connected = useApp((s) => s.connected)
   const platform = useApp((s) => s.platform)
@@ -248,7 +249,7 @@ export function App() {
   }
 
   return (
-    <div className={`app${sidebarHidden ? ' no-sidebar' : ''} platform-${platform}`}>
+    <div className={`app${sidebarHidden ? ' no-sidebar' : ''}${detailed ? '' : ' plain'} platform-${platform}`}>
       {!sidebarHidden && <Sidebar />}
       {!sidebarHidden && <SidebarResizer />}
       <main className="main">
