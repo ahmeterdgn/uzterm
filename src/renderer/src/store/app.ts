@@ -580,6 +580,58 @@ export async function forkConversation(paneId: string, profileId?: string): Prom
 }
 
 // ---------------------------------------------------------------------------
+// Claude Code updates itself, but a running session keeps the old version
+// until it starts again: idle ones are started again on the new version,
+// in the same pane, the conversation resumed.
+
+/** When each pane last got a key: a half-typed prompt is not thrown away. */
+const lastKey = new Map<string, number>()
+export function noteInput(paneId: string): void {
+  lastKey.set(paneId, Date.now())
+}
+
+/** How long a session must be idle, and untouched, before it is started again. */
+const UPDATE_IDLE = 2 * 60_000
+
+/** Starts the pane's agent again on the version installed now, the same conversation resumed. */
+export async function restartAgent(paneId: string): Promise<boolean> {
+  const s = get()
+  const pane = s.panes[paneId]
+  const meta = paneMeta(paneId, s)
+  const agent = meta?.agent
+  const resume = agent ? resumeAgent(s.profiles, agent, s.home) : null
+  if (!pane || !agent || !resume) return false
+  const spec: PaneSpec = { cwd: agent.cwd || meta?.cwd || s.home, ...resume, profileId: resume.profileId || pane.profileId }
+  replacing.add(pane.sessionId)
+  setTimeout(() => replacing.delete(pane.sessionId), 15000)
+  await uz.pty.kill(pane.sessionId).catch(() => undefined)
+  await new Promise((r) => setTimeout(r, 400))
+  set((st) => ({
+    panes: st.panes[paneId] ? { ...st.panes, [paneId]: { ...st.panes[paneId], sessionId: uid() } } : st.panes,
+    specs: { ...st.specs, [paneId]: spec }
+  }))
+  return true
+}
+
+const updating = new Set<string>()
+
+/** Idle sessions on an old Claude Code: not one you are looking at, typing in, or that waits for a limit. */
+function updateAgents(): void {
+  const s = get()
+  if (!s.settings.autoUpdateAgents) return
+  const now = Date.now()
+  for (const [paneId, pane] of Object.entries(s.panes)) {
+    const a = s.metas[pane.sessionId]?.agent
+    if (!a?.newer || !a.sessionId || a.kind !== 'claude' || a.status !== 'idle') continue
+    if (now - (a.statusAt || now) < UPDATE_IDLE || now - (lastKey.get(paneId) || 0) < UPDATE_IDLE) continue
+    if (isWatched(paneId) || s.parked[paneId] || s.waitSince[paneId] || updating.has(pane.sessionId)) continue
+    updating.add(pane.sessionId)
+    void restartAgent(paneId).finally(() => setTimeout(() => updating.delete(pane.sessionId), 60_000))
+  }
+}
+setInterval(updateAgents, 30_000)
+
+// ---------------------------------------------------------------------------
 // Folders remember their closed sessions and start them again
 
 /** The last conversation seen in each pane: it may have ended before the pane closes. */

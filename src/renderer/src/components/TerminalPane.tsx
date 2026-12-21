@@ -9,7 +9,7 @@ import '@xterm/xterm/css/xterm.css'
 import { escapePath } from '@shared/lines'
 import type { AttachReply } from '@shared/protocol'
 import { uz } from '../api'
-import { createOptions, focusPane, paneMeta, sessionCreated, useApp } from '../store/app'
+import { createOptions, focusPane, noteInput, paneMeta, sessionCreated, useApp } from '../store/app'
 import { subscribe, terms, type TermHandle, typingElsewhere } from '../lib/terms'
 import { effectiveTheme, sceneFor, termTheme } from '../lib/themes'
 import type { Settings } from '@shared/types'
@@ -113,6 +113,7 @@ export function TerminalPane({ paneId, visible, active }: Props) {
     const input = (d: string) => {
       const id = sid()
       if (id) uz.pty.input(id, d)
+      noteInput(paneId)
     }
 
     term.onData(input)

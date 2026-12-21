@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Cpu, Feather, FolderOpen, GitBranch, Hash, Hourglass, Minimize2, Sparkles } from 'lucide-react'
+import { Cpu, Feather, FolderOpen, GitBranch, Hash, Hourglass, Minimize2, RefreshCw, Sparkles } from 'lucide-react'
 import { uz } from '../api'
-import { activePaneId, compactPane, freshStart, openOverlay, paneMeta, paneProfile, setView, useApp } from '../store/app'
+import { activePaneId, compactPane, freshStart, openOverlay, paneMeta, paneProfile, restartAgent, setView, useApp } from '../store/app'
 import { useGitInfo } from '../lib/git'
 import { bytesKiB, clock, tildify, tokens } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
@@ -90,6 +90,12 @@ export function StatusBar() {
           >
             {detailed ? <Feather size={12} /> : <Cpu size={12} />}
             {detailed ? t('status.relax') : `${Math.round(meta.cpu)}% · ${t('status.relax')}`}
+          </button>
+        )}
+        {meta?.agent?.newer && status !== 'busy' && (
+          <button className="sb-link" title={t('agent.update', { v: meta.agent.newer })} onClick={() => void restartAgent(paneId)}>
+            <RefreshCw size={12} />
+            {meta.agent.newer}
           </button>
         )}
         {!detailed && ctxHot && (

@@ -317,6 +317,7 @@ function AgentsGroup() {
     <>
       <section className="set-card">
         <Toggle k="autoResumeAgents" label={t('set.autoResume')} />
+        <Toggle k="autoUpdateAgents" label={t('set.autoUpdate')} hint={t('set.autoUpdateHint')} />
         <Toggle k="agentTools" label={t('set.agentTools')} hint={t('set.agentToolsHint')} />
       </section>
 

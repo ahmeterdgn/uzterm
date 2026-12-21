@@ -462,6 +462,12 @@ const S = {
   'set.detailedHint': ['Shows every figure: CPU and memory, cost, branch and session id in the status bar, account and size on every session, every account under Limits. Off, only what needs a look shows; the rest is on hover.', 'Her şeyi gösterir: durum çubuğunda CPU ve bellek, maliyet, branch ve oturum no; her oturumda hesap ve boyut; Limitler altında bütün hesaplar. Kapalıyken yalnızca dikkat isteyenler görünür, gerisi üzerine gelince.'],
   'set.confirmClose': ['Ask before closing a pane with a running program', 'Çalışan bir program varken paneli kapatmadan önce sor'],
   'set.autoResume': ['Resume agents automatically after a restart', 'Yeniden başlatmadan sonra ajanları otomatik devam ettir'],
+  'set.autoUpdate': ['Move sessions to a new Claude Code version', 'Oturumları yeni Claude Code sürümüne geçir'],
+  'set.autoUpdateHint': [
+    'A running session keeps its old version. When one has been idle for two minutes, untouched, it starts again on the new one and the conversation continues.',
+    'Açık bir oturum eski sürümde kalır. İki dakika boşta duran ve dokunulmayan oturum yeni sürümle yeniden açılır, konuşma kaldığı yerden devam eder.'
+  ],
+  'agent.update': ['Claude Code {v} is installed: start this session again on it, the conversation continues', 'Claude Code {v} kurulu: bu oturumu yeni sürümle yeniden aç, konuşma devam eder'],
   'set.appearance': ['Appearance', 'Görünüm'],
   'ap.mode.fixed': ['One theme', 'Tek tema'],
   'ap.mode.system': ['Follow system', 'Sisteme uy'],

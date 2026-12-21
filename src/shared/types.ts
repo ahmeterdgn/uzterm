@@ -18,6 +18,10 @@ export interface AgentInfo {
   waitingFor?: string
   statusAt?: number
   cwd?: string
+  /** The agent's version, as it reports it (Claude Code). */
+  version?: string
+  /** A later version is installed: the session runs an old one until it starts again. */
+  newer?: string
 }
 
 /** What one conversation has used so far, its subagents included. */
@@ -336,6 +340,8 @@ export interface Settings {
   /** Notifications make a sound. */
   notifySound: boolean
   autoResumeAgents: boolean
+  /** Restart idle Claude Code sessions on a newly installed version; the conversation continues. */
+  autoUpdateAgents: boolean
   /** Move a conversation to the account with the most room when its own is nearly used up. */
   autoSwitch: boolean
   /** Usage (percent of the session or weekly limit) at which it moves. */
@@ -427,6 +433,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyAgentWaiting: true,
   notifySound: true,
   autoResumeAgents: true,
+  autoUpdateAgents: true,
   autoSwitch: false,
   autoSwitchAt: 95,
   autoSwitchContinue: true,

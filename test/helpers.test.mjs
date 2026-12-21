@@ -471,3 +471,28 @@ test('Gemini CLI state comes from its window title', async () => {
   assert.equal(titleStatus('Gemini CLI (uzterm)'), undefined)
   assert.equal(titleStatus(''), undefined)
 })
+
+test('claude version: read from where the claude command points', async () => {
+  const { versionInPath, installedClaudeVersion } = await import('../src/daemon/watch.ts')
+  assert.equal(versionInPath('/Users/a/.local/share/claude/versions/2.1.354'), '2.1.354')
+  assert.equal(versionInPath('/Users/a/.local/share/claude/versions/bundles/2.1.347@868551ef.b5ae/claude.app/Contents/MacOS/claude'), '2.1.347')
+  assert.equal(versionInPath('/opt/homebrew/Caskroom/claude-code/2.1.350/claude'), '2.1.350')
+  assert.equal(versionInPath('/usr/bin/claude'), undefined)
+
+  const home = fs.mkdtempSync(join(tmpdir(), 'uz-claude-'))
+  assert.equal(await installedClaudeVersion(home), undefined, 'nothing installed')
+  fs.mkdirSync(join(home, '.local/share/claude/versions'), { recursive: true })
+  fs.mkdirSync(join(home, '.local/bin'), { recursive: true })
+  fs.writeFileSync(join(home, '.local/share/claude/versions/2.1.354'), '')
+  fs.symlinkSync(join(home, '.local/share/claude/versions/2.1.354'), join(home, '.local/bin/claude'))
+  assert.equal(await installedClaudeVersion(home), '2.1.354', 'native installer')
+
+  const npm = fs.mkdtempSync(join(tmpdir(), 'uz-claude-npm-'))
+  const pkg = join(npm, '.npm-global/lib/node_modules/@anthropic-ai/claude-code')
+  fs.mkdirSync(pkg, { recursive: true })
+  fs.writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@anthropic-ai/claude-code', version: '2.1.360' }))
+  fs.writeFileSync(join(pkg, 'cli.js'), '')
+  fs.mkdirSync(join(npm, '.npm-global/bin'), { recursive: true })
+  fs.symlinkSync(join(pkg, 'cli.js'), join(npm, '.npm-global/bin/claude'))
+  assert.equal(await installedClaudeVersion(npm), '2.1.360', 'npm package')
+})
