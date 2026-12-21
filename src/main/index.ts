@@ -22,6 +22,7 @@ import { transcript, transcriptMarkdown } from './vault/parse'
 import { buildMenu } from './menu'
 import { Updater } from './updater'
 import { parseRelease } from '../shared/update'
+import { installedClaudeVersion, sessionClaudeVersion } from '../shared/claude'
 
 app.setName('UzTerm')
 // A separate UZTERM_HOME (development, demos) is a separate app instance with
@@ -579,6 +580,12 @@ function registerIpc(): void {
       return null
     }
   })
+  // Claude Code's installed version and the one each running session uses. Asked here, not
+  // in the daemon: a daemon started by an older UzTerm keeps running across app updates.
+  handle('app:claudeVersions', async (list: { pid: number; home: string }[]) => ({
+    installed: await installedClaudeVersion(),
+    versions: await Promise.all((Array.isArray(list) ? list.slice(0, 200) : []).map((a) => (a && typeof a.home === 'string' ? sessionClaudeVersion(a.home, a.pid) : undefined)))
+  }))
   handle('app:exists', (p: string) => {
     try {
       return fs.statSync(expandTilde(p)).isDirectory()

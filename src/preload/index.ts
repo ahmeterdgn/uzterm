@@ -94,6 +94,7 @@ const api = {
     titleDoubleClick: () => ipcRenderer.send('win:titleDoubleClick'),
     readImage: (p: string) => invoke('app:readImage', p),
     exists: (p: string) => invoke('app:exists', p),
+    claudeVersions: (list: { pid: number; home: string }[]) => invoke('app:claudeVersions', list),
     openExternal: (url: string) => invoke('app:openExternal', url),
     downloadLatest: (repo: string) => invoke('app:downloadLatest', repo),
     reveal: (p: string) => invoke('app:reveal', p),

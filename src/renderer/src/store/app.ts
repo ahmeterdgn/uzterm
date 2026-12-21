@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AccountUsage, AgentKind, AgentSpend, TelegramState, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, UpdateState, VaultSession, Workspace, SidebarLayout, SideFolder, SavedPane, PaneNode } from '@shared/types'
+import type { AccountUsage, AgentInfo, AgentKind, AgentSpend, TelegramState, CreateSessionOptions, PaneState, Profile, SessionMeta, Settings, TabState, UpdateState, VaultSession, Workspace, SidebarLayout, SideFolder, SavedPane, PaneNode } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import { uz } from '../api'
 import { setLang, t, type UiLang } from '../lib/i18n'
@@ -11,6 +11,7 @@ import { focusTerminal } from '../lib/terms'
 import { screenText, telegramAgentEvent, telegramReady, typeInto } from '../lib/telegram'
 import { AGENTS, agentName, agentShort, isAgentKind } from '@shared/agents'
 import { forecast, freeAt, fullWindows, LIMIT_TEXT } from '@shared/forecast'
+import { isNewer } from '@shared/update'
 
 export type View = 'terminal' | 'vault' | 'usage' | 'accounts' | 'settings'
 
@@ -73,6 +74,8 @@ export interface AppState {
   waitSince: Record<string, number>
   /** Conversations stopped by a full limit, waiting to carry on when it resets. */
   parked: Record<string, Parked>
+  /** Claude Code sessions (by pid) running an older version than the one installed: the newer one. */
+  agentNewer: Record<number, string>
   view: View
   overlay: Overlay | null
   usage: AccountUsage[]
@@ -110,6 +113,7 @@ export const useApp = create<AppState>(() => ({
   attention: {},
   waitSince: {},
   parked: {},
+  agentNewer: {},
   view: 'terminal',
   overlay: null,
   usage: [],
@@ -616,20 +620,45 @@ export async function restartAgent(paneId: string): Promise<boolean> {
 const updating = new Set<string>()
 
 /** Idle sessions on an old Claude Code: not one you are looking at, typing in, or that waits for a limit. */
-function updateAgents(): void {
+/** The newer Claude Code a pane's session could run, if one is installed. */
+export function agentNewer(paneId: string, s: AppState = get()): string | undefined {
+  const a = paneMeta(paneId, s)?.agent
+  return a?.kind === 'claude' ? a.newer || s.agentNewer[a.pid] : undefined
+}
+
+/** Reads, for every Claude Code session, whether a newer version is installed. */
+async function checkVersions(): Promise<void> {
+  const s = get()
+  const list = Object.values(s.panes)
+    .map((p) => s.metas[p.sessionId]?.agent)
+    .filter((a): a is AgentInfo => a?.kind === 'claude' && !!a.home && a.pid > 0)
+  if (!list.length) return
+  const r = await uz.app.claudeVersions(list.map((a) => ({ pid: a.pid, home: a.home! }))).catch(() => null)
+  if (!r?.installed) return
+  const next: Record<number, string> = {}
+  list.forEach((a, i) => {
+    const v = r.versions[i]
+    if (v && isNewer(r.installed!, v)) next[a.pid] = r.installed!
+  })
+  if (JSON.stringify(next) !== JSON.stringify(get().agentNewer)) set({ agentNewer: next })
+}
+
+/** Idle sessions on an old Claude Code: not one you are looking at, typing in, or that waits for a limit. */
+async function updateAgents(): Promise<void> {
+  await checkVersions()
   const s = get()
   if (!s.settings.autoUpdateAgents) return
   const now = Date.now()
   for (const [paneId, pane] of Object.entries(s.panes)) {
     const a = s.metas[pane.sessionId]?.agent
-    if (!a?.newer || !a.sessionId || a.kind !== 'claude' || a.status !== 'idle') continue
+    if (!agentNewer(paneId, s) || !a?.sessionId || a.status !== 'idle') continue
     if (now - (a.statusAt || now) < UPDATE_IDLE || now - (lastKey.get(paneId) || 0) < UPDATE_IDLE) continue
     if (isWatched(paneId) || s.parked[paneId] || s.waitSince[paneId] || updating.has(pane.sessionId)) continue
     updating.add(pane.sessionId)
     void restartAgent(paneId).finally(() => setTimeout(() => updating.delete(pane.sessionId), 60_000))
   }
 }
-setInterval(updateAgents, 30_000)
+setInterval(() => void updateAgents(), 30_000)
 
 // ---------------------------------------------------------------------------
 // Folders remember their closed sessions and start them again

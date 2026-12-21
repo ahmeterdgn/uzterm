@@ -4,11 +4,13 @@
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, join } from 'node:path'
 import { homedir } from 'node:os'
 import type { AgentInfo, AgentKind } from '../shared/types'
 import { latestOpencodeSession, opencodeDataDir } from '../shared/opencode'
 import { isNewer } from '../shared/update'
+import { installedClaudeVersion } from '../shared/claude'
+export { installedClaudeVersion, versionInPath } from '../shared/claude'
 
 export interface Proc {
   pid: number
@@ -333,32 +335,6 @@ export class AgentResolver {
 
 /** Where Antigravity, Grok, Copilot and Cursor keep their conversations. */
 /** The last x.y.z in a path: `…/claude/versions/2.1.354`, `…/bundles/2.1.354@…/claude`, `…/Caskroom/claude-code/2.1.354/claude`. */
-export function versionInPath(p: string): string | undefined {
-  const all = p.match(/\d+\.\d+\.\d+/g)
-  return all ? all[all.length - 1] : undefined
-}
-
-/**
- * The Claude Code version the `claude` command starts now: the native
- * installer, Homebrew and npm all leave a link whose target names it (or
- * sits in the package). Undefined when there is none to read.
- */
-export async function installedClaudeVersion(home = homedir()): Promise<string | undefined> {
-  const links = [join(home, '.local/bin/claude'), join(home, '.claude/local/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude', join(home, '.npm-global/bin/claude')]
-  for (const link of links) {
-    const real = await fs.realpath(link).catch(() => '')
-    if (!real) continue
-    const v = versionInPath(real)
-    if (v) return v
-    let dir = dirname(real)
-    for (let i = 0; i < 4; i++, dir = dirname(dir)) {
-      const pkg = JSON.parse(await fs.readFile(join(dir, 'package.json'), 'utf8').catch(() => '{}'))
-      if (pkg.name === '@anthropic-ai/claude-code' && typeof pkg.version === 'string') return pkg.version
-    }
-  }
-  return undefined
-}
-
 export function agentDataHome(kind: AgentKind, env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
   if (kind === 'antigravity') return join(home, '.gemini', 'antigravity-cli')
   if (kind === 'grok') return env.GROK_HOME || join(home, '.grok')

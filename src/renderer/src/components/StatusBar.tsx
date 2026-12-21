@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Cpu, Feather, FolderOpen, GitBranch, Hash, Hourglass, Minimize2, RefreshCw, Sparkles } from 'lucide-react'
 import { uz } from '../api'
-import { activePaneId, compactPane, freshStart, openOverlay, paneMeta, paneProfile, restartAgent, setView, useApp } from '../store/app'
+import { activePaneId, agentNewer, compactPane, freshStart, openOverlay, paneMeta, paneProfile, restartAgent, setView, useApp } from '../store/app'
 import { useGitInfo } from '../lib/git'
 import { bytesKiB, clock, tildify, tokens } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
@@ -19,6 +19,7 @@ export function StatusBar() {
   const home = useApp((s) => s.home)
   const spend = useApp((s) => (paneId ? s.spend[paneMeta(paneId, s)?.agent?.sessionId || ''] : undefined))
   const parked = useApp((s) => (paneId ? s.parked[paneId] : undefined))
+  const newer = useApp((s) => (paneId ? agentNewer(paneId, s) : undefined))
   const detailed = useApp((s) => s.settings.detailed)
   const warnAt = useApp((s) => s.settings.limitWarnAt ?? 80)
   const [flash, setFlash] = useState<string | null>(null)
@@ -97,10 +98,10 @@ export function StatusBar() {
             {detailed ? t('status.relax') : `${Math.round(meta.cpu)}% · ${t('status.relax')}`}
           </button>
         )}
-        {meta?.agent?.newer && status !== 'busy' && (
-          <button className="sb-link" title={t('agent.update', { v: meta.agent.newer })} onClick={() => void restartAgent(paneId)}>
+        {newer && status !== 'busy' && (
+          <button className="sb-link" title={t('agent.update', { v: newer })} onClick={() => void restartAgent(paneId)}>
             <RefreshCw size={12} />
-            {meta.agent.newer}
+            {newer}
           </button>
         )}
         {!detailed && ctxHot && (

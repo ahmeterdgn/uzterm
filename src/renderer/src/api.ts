@@ -128,6 +128,8 @@ export interface Uz {
     titleDoubleClick(): void
     readImage(p: string): Promise<Uint8Array | null>
     exists(p: string): Promise<boolean>
+    /** Claude Code's installed version, and each listed session's (by pid and config dir). */
+    claudeVersions(list: { pid: number; home: string }[]): Promise<{ installed?: string; versions: (string | undefined)[] }>
     openExternal(url: string): Promise<void>
     /** Downloads the latest DMG of another Uzmoon app (uzport, uzdisc) in the browser. */
     downloadLatest(repo: 'uzport' | 'uzdisc'): Promise<void>
