@@ -7,6 +7,7 @@ import { bytesKiB, clock, tildify, tokens } from '../lib/format'
 import { t, useLang } from '../lib/i18n'
 import { AccountChip, contextLevel, paneStatus, spendDetails, spendLabel, StatusDot, statusText, windowLabel } from './bits'
 import { agentShort } from '@shared/agents'
+import { modelName } from '@shared/pricing'
 
 export function StatusBar() {
   useLang()
@@ -29,6 +30,8 @@ export function StatusBar() {
   const heavy = (meta?.cpu || 0) > 120
   const sid = meta?.agent?.sessionId
   const limits = usage?.state === 'ok' ? usage.windows.filter((w) => (w.key === 'session' || w.key === 'weekly') && (detailed || w.percent >= warnAt)) : []
+  // The model of the last reply: a /model switch shows after the next answer.
+  const model = meta?.agent ? modelName(spend?.model) : ''
   const ctxHot = !!spend?.context && !!contextLevel(spend.context)
   // Plain view: who is working and how it is doing in one item; the figures are on hover.
   const hover = [spend && spend.replies > 0 ? `${t('spend.status')}: ${spendDetails(spend)}` : '', meta && meta.rss > 0 ? `CPU ${Math.round(meta.cpu)}% · ${bytesKiB(meta.rss)}` : '', sid || ''].filter(Boolean).join('\n')
@@ -44,7 +47,9 @@ export function StatusBar() {
         {detailed && profile && profile.kind !== 'shell' && <AccountChip profile={profile} small />}
         <span className="sb-status" title={detailed ? undefined : hover}>
           <StatusDot status={status} size={7} />
-          {meta?.agent ? `${!detailed && profile && profile.kind !== 'shell' ? profile.name : agentShort(meta.agent.kind)} · ${statusText(status, meta)}` : statusText(status, meta)}
+          {meta?.agent
+            ? [!detailed && profile && profile.kind !== 'shell' ? profile.name : agentShort(meta.agent.kind), model, statusText(status, meta)].filter(Boolean).join(' · ')
+            : statusText(status, meta)}
         </span>
         {detailed && meta?.restored && <span className="sb-tag">{t('pane.restored')}</span>}
         {parked && (

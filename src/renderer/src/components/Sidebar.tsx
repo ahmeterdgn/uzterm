@@ -3,6 +3,7 @@ import { uz } from '../api'
 import { SideVersion, UpdateCard } from './UpdateCard'
 import { Archive, ChevronRight, Folder, FolderClosed, FolderPlus, Gauge, LayoutGrid, Play, Plus, Search, Settings as Cog, SquareTerminal, Users, X } from 'lucide-react'
 import type { SavedPane } from '@shared/types'
+import { modelName } from '@shared/pricing'
 import {
   closePane,
   createFolder,
@@ -113,6 +114,7 @@ function PaneRow({ paneId, active, group, depth, dnd }: { paneId: string; active
   const title = useApp((s) => paneTitle(paneId, s))
   const profile = useApp((s) => paneProfile(paneId, s))
   const context = useApp((s) => s.spend[paneMeta(paneId, s)?.agent?.sessionId || '']?.context || 0)
+  const model = useApp((s) => modelName(s.spend[paneMeta(paneId, s)?.agent?.sessionId || '']?.model))
   const status = paneStatus(meta, attention)
   const detailed = useApp((s) => s.settings.detailed)
   const showAccount = useShowAccount(profile?.id)
@@ -129,7 +131,7 @@ function PaneRow({ paneId, active, group, depth, dnd }: { paneId: string; active
       onPointerDown={(e) => !editing && dnd.begin(e, { type: 'pane', id: paneId }, title)}
       onClick={() => focusPane(paneId)}
       onDoubleClick={() => setEditing(true)}
-      title={`${title}\n${statusText(status, meta)}${profile && profile.kind !== 'shell' ? ` · ${profile.name}` : ''}${context ? ` · ctx ${tokens(context)}` : ''}${meta?.agent?.sessionId ? `\n${meta.agent.sessionId}` : ''}\n${t('sidebar.rowHint')}`}
+      title={`${title}\n${statusText(status, meta)}${profile && profile.kind !== 'shell' ? ` · ${profile.name}` : ''}${model ? ` · ${model}` : ''}${context ? ` · ctx ${tokens(context)}` : ''}${meta?.agent?.sessionId ? `\n${meta.agent.sessionId}` : ''}\n${t('sidebar.rowHint')}`}
     >
       <StatusDot status={status} />
       {editing ? (

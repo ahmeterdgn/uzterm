@@ -56,3 +56,14 @@ export function replyCost(model: string | undefined, u: ClaudeUsage): number | n
     (u.cache_read_input_tokens || 0) * p.cacheRead
   return (dollars * fast) / 1e6
 }
+
+/** A model id as people say it: claude-opus-5-5 → Opus 5.5, claude-3-5-sonnet-20241022 → Sonnet 3.5. Others stay as they are. */
+export function modelName(id: string | undefined): string {
+  if (!id) return ''
+  const m = /^claude-(?:(\d+)(?:-(\d+))?-)?([a-z]+)(?:-(\d{1,2})(?!\d)(?:-(\d{1,2})(?!\d))?)?/.exec(id)
+  if (!m) return id
+  const major = m[4] ?? m[1]
+  const minor = m[4] ? m[5] : m[2]
+  const family = m[3][0].toUpperCase() + m[3].slice(1)
+  return major ? `${family} ${major}${minor ? `.${minor}` : ''}` : family
+}

@@ -4,6 +4,7 @@ import type { AccountUsage, AgentSpend, Profile, SessionMeta, UsageWindow } from
 import { t } from '../lib/i18n'
 import { clock, duration, money, pctColor, tokens } from '../lib/format'
 import { forecast } from '@shared/forecast'
+import { modelName } from '@shared/pricing'
 
 export type PaneStatus = 'busy' | 'idle' | 'waiting' | 'attention' | 'shell' | 'running' | 'off'
 
@@ -151,7 +152,7 @@ export function spendDetails(sp: AgentSpend): string {
     sp.cost !== undefined ? `${money(sp.cost)} · ${t('spend.title')}` : t('spend.noPrice'),
     t('spend.tokens', { n: tokens(sp.tokens) }),
     t('spend.parts', { i: tokens(sp.input), o: tokens(sp.output), w: tokens(sp.cacheWrite), r: tokens(sp.cacheRead) }),
-    [t('spend.replies', { n: sp.replies }), sp.subagents ? t('spend.subagents', { n: sp.subagents }) : '', sp.model || ''].filter(Boolean).join(' · ')
+    [t('spend.replies', { n: sp.replies }), sp.subagents ? t('spend.subagents', { n: sp.subagents }) : '', modelName(sp.model)].filter(Boolean).join(' · ')
   ]
   if (sp.context) lines.push(t('spend.context', { n: tokens(sp.context) }))
   return lines.join('\n')

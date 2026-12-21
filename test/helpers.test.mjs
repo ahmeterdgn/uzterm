@@ -496,3 +496,16 @@ test('claude version: read from where the claude command points', async () => {
   fs.symlinkSync(join(pkg, 'cli.js'), join(npm, '.npm-global/bin/claude'))
   assert.equal(await installedClaudeVersion(npm), '2.1.360', 'npm package')
 })
+
+test('model names read the way people say them', async () => {
+  const { modelName } = await import('../src/shared/pricing.ts')
+  assert.equal(modelName('claude-opus-5-5'), 'Opus 5.5')
+  assert.equal(modelName('claude-fable-5-2'), 'Fable 5.2')
+  assert.equal(modelName('claude-sonnet-4-20250514'), 'Sonnet 4')
+  assert.equal(modelName('claude-opus-4-1-20250805'), 'Opus 4.1')
+  assert.equal(modelName('claude-haiku-4-5-20251001'), 'Haiku 4.5')
+  assert.equal(modelName('claude-3-5-sonnet-20241022'), 'Sonnet 3.5')
+  assert.equal(modelName('claude-3-haiku-20240307'), 'Haiku 3')
+  assert.equal(modelName('gpt-5.1-codex'), 'gpt-5.1-codex')
+  assert.equal(modelName(undefined), '')
+})
