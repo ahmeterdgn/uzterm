@@ -596,6 +596,8 @@ export function noteInput(paneId: string): void {
 
 /** How long a session must be idle, and untouched, before it is started again. */
 const UPDATE_IDLE = 2 * 60_000
+/** Above this CPU use (the session and all it started, in %) it is not idle enough to restart. */
+const UPDATE_CPU = 10
 
 /** Starts the pane's agent again on the version installed now, the same conversation resumed. */
 export async function restartAgent(paneId: string): Promise<boolean> {
@@ -650,8 +652,11 @@ async function updateAgents(): Promise<void> {
   if (!s.settings.autoUpdateAgents) return
   const now = Date.now()
   for (const [paneId, pane] of Object.entries(s.panes)) {
-    const a = s.metas[pane.sessionId]?.agent
+    const m = s.metas[pane.sessionId]
+    const a = m?.agent
     if (!agentNewer(paneId, s) || !a?.sessionId || a.status !== 'idle') continue
+    // Idle, yet something under it works (a build, a test run it started): it would stop with the session.
+    if ((m?.cpu || 0) > UPDATE_CPU) continue
     if (now - (a.statusAt || now) < UPDATE_IDLE || now - (lastKey.get(paneId) || 0) < UPDATE_IDLE) continue
     if (isWatched(paneId) || s.parked[paneId] || s.waitSince[paneId] || updating.has(pane.sessionId)) continue
     updating.add(pane.sessionId)
