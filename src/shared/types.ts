@@ -330,6 +330,8 @@ export interface Settings {
   lineHeight: number
   cursorStyle: 'block' | 'bar' | 'underline'
   cursorBlink: boolean
+  /** Draw terminals with the GPU (WebGL). Unset: on, except on Linux, where some drivers draw it garbled. */
+  gpuRender?: boolean
   scrollback: number
   optionIsMeta: boolean
   copyOnSelect: boolean

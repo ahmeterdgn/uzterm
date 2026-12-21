@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Bell, Bot, ExternalLink, FolderOpen, Smartphone, FolderPlus, Palette, Power, RotateCw, ScrollText, Send, Server, Settings as Cog, SlidersHorizontal, SquareTerminal, X } from 'lucide-react'
 import type { DaemonStatus, Settings } from '@shared/types'
 import { uz } from '../api'
-import { updateSettings, useApp } from '../store/app'
+import { gpuRender, updateSettings, useApp } from '../store/app'
 import { AppearanceSection } from './AppearanceSection'
 import { blockedByMacOS } from '../components/UpdateCard'
 import { UzmoonApps } from './UzmoonApps'
@@ -297,6 +297,7 @@ function GeneralGroup() {
 function TerminalGroup() {
   const s = useApp((st) => st.settings)
   const [shell, setShell] = useState(s.shell)
+  const gpu = useApp((st) => gpuRender(st))
   return (
     <section className="set-card">
       <Row label={t('set.shell')}>
@@ -307,6 +308,15 @@ function TerminalGroup() {
       </Row>
       <Toggle k="copyOnSelect" label={t('set.copyOnSelect')} />
       <Toggle k="optionIsMeta" label={t('set.optionMeta')} />
+      <label className="toggle-row">
+        <span>
+          {t('set.gpu')}
+          <small>{t('set.gpuHint')}</small>
+        </span>
+        <button className={`toggle${gpu ? ' on' : ''}`} onClick={() => void updateSettings({ gpuRender: !gpu })}>
+          <span />
+        </button>
+      </label>
     </section>
   )
 }

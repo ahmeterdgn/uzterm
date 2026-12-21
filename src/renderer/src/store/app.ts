@@ -588,6 +588,11 @@ export async function forkConversation(paneId: string, profileId?: string): Prom
 // until it starts again: idle ones are started again on the new version,
 // in the same pane, the conversation resumed.
 
+/** Whether terminals are drawn with the GPU: the setting, or by default everywhere but Linux. */
+export function gpuRender(s: AppState = get()): boolean {
+  return s.settings.gpuRender ?? s.platform !== 'linux'
+}
+
 /** When each pane last got a key: a half-typed prompt is not thrown away. */
 const lastKey = new Map<string, number>()
 export function noteInput(paneId: string): void {

@@ -536,6 +536,11 @@ const S = {
   'set.scrollback': ['Scrollback lines', 'Geri kaydırma satırı'],
   'set.optionMeta': ['Use Option as Meta key', 'Option tuşunu Meta olarak kullan'],
   'set.copyOnSelect': ['Copy on select', 'Seçince kopyala'],
+  'set.gpu': ['Draw terminals with the GPU', 'Terminali ekran kartıyla çiz'],
+  'set.gpuHint': [
+    'Faster with many panes. Turn it off if text shifts, smears or coloured bars appear (some Linux drivers); off by default on Linux.',
+    'Çok panelde daha hızlı. Yazılar kayıyor, bulanıklaşıyor ya da renkli bantlar çıkıyorsa kapat (bazı Linux sürücüleri); Linux’ta varsayılan olarak kapalı.'
+  ],
   'set.shell': ['Shell', 'Kabuk'],
   'set.shellPh': ['Default: your login shell', 'Varsayılan: giriş kabuğun'],
   'set.projects': ['Project folders', 'Proje klasörleri'],

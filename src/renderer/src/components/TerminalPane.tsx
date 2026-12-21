@@ -9,7 +9,7 @@ import '@xterm/xterm/css/xterm.css'
 import { escapePath } from '@shared/lines'
 import type { AttachReply } from '@shared/protocol'
 import { uz } from '../api'
-import { createOptions, focusPane, noteInput, paneMeta, sessionCreated, useApp } from '../store/app'
+import { createOptions, focusPane, gpuRender, noteInput, paneMeta, sessionCreated, useApp } from '../store/app'
 import { subscribe, terms, type TermHandle, typingElsewhere } from '../lib/terms'
 import { effectiveTheme, sceneFor, termTheme } from '../lib/themes'
 import type { Settings } from '@shared/types'
@@ -48,6 +48,7 @@ export function TerminalPane({ paneId, visible, active }: Props) {
   const settings = useApp((s) => s.settings)
   const systemDark = useApp((s) => s.systemDark)
   const view = useApp((s) => s.view)
+  const gpu = useApp((s) => gpuRender(s))
   const overlay = useApp((s) => s.overlay)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
@@ -285,7 +286,7 @@ export function TerminalPane({ paneId, visible, active }: Props) {
     if (!h) return
     if (visible) {
       requestAnimationFrame(() => h.refit())
-      if (!webgl.current) {
+      if (gpu && !webgl.current) {
         try {
           const addon = new WebglAddon()
           addon.onContextLoss(() => {
@@ -299,11 +300,13 @@ export function TerminalPane({ paneId, visible, active }: Props) {
         }
       }
       catchUp.current()
-    } else if (webgl.current) {
+    }
+    if ((!visible || !gpu) && webgl.current) {
       webgl.current.dispose()
       webgl.current = null
+      if (visible) h.term.refresh(0, h.term.rows - 1)
     }
-  }, [visible])
+  }, [visible, gpu])
 
   useEffect(() => {
     if (visible && active && view === 'terminal' && !overlay && !typingElsewhere()) handle.current?.term.focus()
