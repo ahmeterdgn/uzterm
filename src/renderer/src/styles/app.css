@@ -105,7 +105,13 @@ body.resizing-row * {
 .app {
   display: grid;
   grid-template-columns: var(--sbw) 0 1fr;
+  /* One row exactly the window's height. A row sized by its content grew with
+     a long session list, and the terminal beside it ran below the window. */
+  grid-template-rows: minmax(0, 1fr);
   height: 100vh;
+}
+.app > * {
+  min-height: 0;
 }
 .app.no-sidebar {
   grid-template-columns: 1fr;
