@@ -7,7 +7,7 @@ import { applyUiTheme, effectiveTheme, sceneFor } from '../lib/themes'
 import { grid, paneIds, remove, split, uid, swap as swapPanes } from '../lib/layout'
 import { baseName, clock } from '../lib/format'
 import { defaultHome, load, newAgentLaunch, profileForHome, profileHome, resumeAgent, resumeLaunch, type LaunchSpec } from '../lib/launch'
-import { focusTerminal } from '../lib/terms'
+import { focusTerminal, terms } from '../lib/terms'
 import { screenText, telegramAgentEvent, telegramReady, typeInto } from '../lib/telegram'
 import { AGENTS, agentName, agentShort, isAgentKind } from '@shared/agents'
 import { forecast, freeAt, fullWindows, LIMIT_TEXT } from '@shared/forecast'
@@ -1644,4 +1644,4 @@ setTimeout(() => void refreshSpend(), 1500)
 
 // The README screenshots (scripts/screenshots.mjs) fill the window with demo
 // accounts and sessions through this. Development builds started with UZTERM_DEMO only.
-if (new URLSearchParams(location.search).get('demo') === '1') (window as unknown as { __uzDemo: unknown }).__uzDemo = { useApp }
+if (new URLSearchParams(location.search).get('demo') === '1') (window as unknown as { __uzDemo: unknown }).__uzDemo = { useApp, terms }

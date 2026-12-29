@@ -227,6 +227,13 @@ export function TerminalPane({ paneId, visible, active }: Props) {
       raf = requestAnimationFrame(safeFit)
     })
     ro.observe(host.current!)
+    // The drawn area also changes size when a row gets taller or a letter wider
+    // with the pane itself unchanged: the font finishing loading, the window
+    // going to a screen with another pixel density. Without a new fit the
+    // bottom rows (Claude Code's prompt) end up below the pane, where no
+    // scrolling reaches them.
+    const screen = term.element?.querySelector('.xterm-screen')
+    if (screen) ro.observe(screen)
 
     return () => {
       ro.disconnect()
